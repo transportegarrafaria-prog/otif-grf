@@ -934,7 +934,7 @@ function renderApp(rows){
   setText('appCount',`${num(list.length)} romaneios no filtro`);
 }
 const _renderAllV17=renderAll;
-renderAll=function(){_renderAllV17();renderApp(state.filtered);if(state.fromSupabase){const el=document.getElementById('sourceNotes');if(el)el.insertAdjacentHTML('beforeend','<span class="source-chip muted">Reentrega ainda não vem do Sankhya (aguardando acesso da TI)</span>')}};
+renderAll=function(){_renderAllV17();renderApp(state.filtered);};
 document.addEventListener('DOMContentLoaded',()=>{sbRenderLogin();sbDefaultDates();if(sbSession())sbStatus()});
 if(document.readyState!=='loading'){sbRenderLogin();sbDefaultDates();if(sbSession())sbStatus()}
 

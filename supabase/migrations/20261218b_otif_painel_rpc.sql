@@ -1,3 +1,4 @@
+-- Reentrega: otif.sk_nota.dt_reentrega (TGFCAB.AD_DATAREENTREGA) e motivo em otif.motivo_reentrega (lista fixa do campo AD_MOTIVOREENTREGA)
 -- Painel lê do Supabase: lista de acesso + consultas (só usuários autenticados e liberados)
 alter table otif.config add column if not exists portal_url text, add column if not exists sankhya_url text,
   add column if not exists sk_empresas int[], add column if not exists sk_tipos_venda int[], add column if not exists sk_dias_retroativos int;
@@ -32,8 +33,9 @@ vei as (
 n as (
   select s.*, (s.dt_fatur at time zone 'America/Sao_Paulo')::date fat,
     upper(regexp_replace(coalesce(s.placa_entrega,''),'[^A-Za-z0-9]','','g')) pe,
-    a.motorista, a.rota app_rota, nullif(a.transportadora,'** Nao definido **') app_transp, a.pendentes app_pendentes
+    a.motorista, a.rota app_rota, nullif(a.transportadora,'** Nao definido **') app_transp, a.pendentes app_pendentes, mr.descricao motivo_reent_desc
   from otif.sk_nota s left join otif.app_romaneio a on a.romaneio = s.romaneio
+  left join otif.motivo_reentrega mr on mr.codigo = s.motivo_reentrega
   where s.dt_neg between desde and ate
 ),
 r as (
@@ -46,8 +48,15 @@ r as (
 select coalesce(jsonb_agg(jsonb_build_object(
   'EMPRESA', codemp, 'NUNOTA', nunota, 'NUMNOTA', numnota,
   'FATURAMENTO', to_char(dt_fatur at time zone 'America/Sao_Paulo','DD/MM/YYYY HH24:MI'),
-  'ENTREGA', to_char(dt_entrega,'DD/MM/YYYY'), 'REENTREGA', null, 'TIPO DEVOLUCAO', tipo_devolucao,
-  'RESULT OTIF', case when dt_entrega is not null and tipo_devolucao is null and dt_entrega <= prazo then 1 else 0 end,
+  'ENTREGA', to_char(dt_entrega,'DD/MM/YYYY'), 'REENTREGA', to_char(dt_reentrega,'DD/MM/YYYY'),
+  'MOTIVO REENTREGA', case when motivo_reentrega is not null then motivo_reentrega || ' - ' || coalesce(motivo_reent_desc,'?') end,
+  'ANALISE REENTREGA', case when dt_reentrega is not null then 'Teve Reentrega' else 'OK' end,
+  'RESUMO EVENTOS', nullif(concat_ws('; ',
+    case when dt_entrega > prazo then 'Atraso na entrega' end,
+    case when dt_reentrega is not null then 'Reentrega' || coalesce(' (' || motivo_reent_desc || ')', '') end,
+    case when tipo_devolucao is not null then 'Devolução' end), ''),
+  'REGISTRO REENTREGA', to_char(dt_reg_reentrega,'DD/MM/YYYY'), 'PLACA REENTREGA', placa_reentrega, 'TIPO DEVOLUCAO', tipo_devolucao,
+  'RESULT OTIF', case when dt_entrega is not null and tipo_devolucao is null and dt_reentrega is null and dt_entrega <= prazo then 1 else 0 end,
   'TRANSPORTADORA ENTREGA', case when usa_motorista then mot_transp else coalesce(app_transp, vei_transp) end,
   'PLACA ENTREGA', case when usa_motorista then mot_placa else nullif(pe,'') end,
   'TRANSPORTADORA REDESPACHO', transp_redesp, 'PLACA REDESPACHO', placa_transb,
@@ -85,3 +94,11 @@ end $function$;
 revoke all on function otif.otif_painel_dados(date,date), public.otif_painel(date,date), public.otif_app_romaneios(date,date), public.otif_status() from public, anon;
 grant execute on function public.otif_painel(date,date), public.otif_app_romaneios(date,date), public.otif_status() to authenticated;
 -- Liberar alguém: insert into otif.usuario(email) values ('email@empresa');
+
+-- Reentrega (18/12): colunas novas em otif.sk_nota e lista de motivos
+alter table otif.sk_nota add column if not exists dt_reg_reentrega date, add column if not exists dt_reentrega date,
+  add column if not exists motivo_reentrega int, add column if not exists placa_reentrega text, add column if not exists dt_reentrega2 date,
+  add column if not exists placa_reentrega2 text;
+create table if not exists otif.motivo_reentrega (codigo int primary key, descricao text not null);
+alter table otif.motivo_reentrega enable row level security;
+-- Códigos 1–33 conforme a lista do campo AD_MOTIVOREENTREGA (carregados direto no banco em 18/12/2026)

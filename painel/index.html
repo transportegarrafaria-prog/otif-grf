@@ -903,7 +903,7 @@ async function loadFromSupabase(){
     }
     state.all=parsed.flatMap(p=>p.records);state.sources=parsed.map(p=>({...p.source,file:'Supabase (Sankhya + app)'}));
     state.diary=null;state.wms=null;state.wmsExcluded={};
-    state.all.forEach((r,i)=>{const o=extra.get(r.company+'|'+r.nf)||{};r.appMotorista=o['MOTORISTA APP']||'';r.fonteTransp=o['FONTE TRANSPORTADORA']||'';r.baixaApp=o['BAIXA APP']||'';r.byDriver=/^Motorista do app/.test(r.fonteTransp);
+    state.all.forEach((r,i)=>{const o=extra.get(r.company+'|'+r.nf)||{};r.appMotorista=o['MOTORISTA APP']||'';r.fonteTransp=o['FONTE TRANSPORTADORA']||'';r.baixaApp=o['BAIXA APP']||'';r.ocorrApp=o['OCORRENCIA APP']||'';r.byDriver=/^Motorista do app/.test(r.fonteTransp);
       r._i=i;applyRouteGrade(r);applyIdentity(r);applyAgenda(r,null)});
     state.appRom=(app||[]).map(a=>({...a,dataD:parseDate(a.data)}));state.fromSupabase=true;state.errFilter=null;
     closeImport();activateDashboard();
@@ -914,6 +914,8 @@ async function loadFromSupabase(){
   }catch(e){console.error(e);openImport();showModalError(e.message||'Não foi possível carregar do Supabase.')}
   finally{showLoad(false)}
 }
+/* Auditoria: ocorrência de NF inteira no app sem reentrega/devolução no Sankhya */
+ERROR_CHECKS.splice(ERROR_CHECKS.length-1,0,{id:'ocorrApp',label:'Ocorrência no app sem reentrega/devolução no Sankhya',hint:'O motorista registrou ocorrência na NF inteira (ex.: cliente fechado), mas o Sankhya não tem reentrega nem devolução e a NF conta como dentro do OTIF. Confira.',test:r=>!!r.ocorrApp&&!r.reentrega&&r.otif===1,warn:true});
 /* Auditoria: transportadora definida pelo motorista do app (Sankhya sem placa ou com RKS) */
 ERROR_CHECKS.splice(ERROR_CHECKS.length-1,0,{id:'pelaApp',label:'Transportadora pelo motorista do app',hint:'Sankhya sem placa ou com placa RKS: a transportadora veio do motorista que fez login no app (a que ele mais usa nos outros romaneios). Confira.',test:r=>!!r.byDriver,warn:true});
 /* ===== Aba App de entregas ===== */

@@ -86,6 +86,18 @@ async function importarVeiculos(s: string) {
     n += v.length;
     if (!mais || !linhas.length) break;
   }
+  // Nome do parceiro (transportadora) de cada veículo
+  const cods = (await sql`select distinct codparc from otif.sk_veiculo where codparc is not null`).map((r) => r.codparc);
+  for (let i = 0; i < cods.length; i += 200) {
+    const lote = cods.slice(i, i + 200);
+    for (let p = 0; ; p++) {
+      const { linhas, mais } = await pagina(s, "Parceiro", `this.CODPARC IN (${lote.join(",")})`, [], p, "CODPARC,NOMEPARC", "this.CODPARC");
+      const v = linhas.map((r) => ({ codparc: int(r.CODPARC), nome: txt(r.NOMEPARC) })).filter((x) => x.codparc && x.nome);
+      if (v.length) await sql`update otif.sk_veiculo s set nome_parc = x.nome from (select * from jsonb_to_recordset(${sql.json(v)}::jsonb)
+        as t(codparc int, nome text)) x where s.codparc = x.codparc`;
+      if (!mais || !linhas.length) break;
+    }
+  }
   return n;
 }
 

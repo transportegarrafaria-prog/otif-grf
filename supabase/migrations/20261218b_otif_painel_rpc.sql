@@ -1,0 +1,87 @@
+-- Painel lê do Supabase: lista de acesso + consultas (só usuários autenticados e liberados)
+alter table otif.config add column if not exists portal_url text, add column if not exists sankhya_url text,
+  add column if not exists sk_empresas int[], add column if not exists sk_tipos_venda int[], add column if not exists sk_dias_retroativos int;
+
+create table if not exists otif.usuario (email text primary key, criado_em timestamptz default now());
+alter table otif.usuario enable row level security;
+
+CREATE OR REPLACE FUNCTION otif.exigir_acesso() RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+begin
+  if not exists (select 1 from otif.usuario u where lower(u.email) = lower(coalesce(auth.jwt()->>'email',''))) then
+    raise exception 'Usuário sem acesso ao painel OTIF' using errcode = '42501';
+  end if;
+end $function$;
+
+CREATE OR REPLACE FUNCTION otif.otif_painel_dados(desde date, ate date) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+with mot as (
+  -- transportadora/placa mais usada por motorista no app (sem RKS, sem "não definido", sem GRF)
+  select distinct on (motorista) motorista, transportadora, placa
+  from (
+    select a.motorista, a.transportadora, upper(regexp_replace(a.placa,'[^A-Za-z0-9]','','g')) placa, count(*) c
+    from otif.app_romaneio a
+    where a.motorista is not null and a.data >= desde - 120 and a.data <= ate + 30
+      and a.placa !~* '^RKS' and a.transportadora is not null
+      and a.transportadora not ilike '%nao definido%' and a.transportadora not ilike 'GRF DISTRIBUICAO%'
+    group by 1,2,3
+  ) x order by motorista, c desc
+),
+vei as (
+  select distinct on (placa) placa, nome_parc from otif.sk_veiculo where placa is not null
+  order by placa, (ativo = 'S') desc, atualizado_em desc
+),
+n as (
+  select s.*, (s.dt_fatur at time zone 'America/Sao_Paulo')::date fat,
+    upper(regexp_replace(coalesce(s.placa_entrega,''),'[^A-Za-z0-9]','','g')) pe,
+    a.motorista, a.rota app_rota, nullif(a.transportadora,'** Nao definido **') app_transp, a.pendentes app_pendentes
+  from otif.sk_nota s left join otif.app_romaneio a on a.romaneio = s.romaneio
+  where s.dt_neg between desde and ate
+),
+r as (
+  select n.*,
+    (n.pe = '' or n.pe ~ '^RKS') and m.motorista is not null as usa_motorista,
+    m.transportadora mot_transp, m.placa mot_placa, v.nome_parc vei_transp,
+    n.fat + case extract(dow from n.fat)::int when 5 then 3 when 6 then 2 else 1 end as prazo
+  from n left join mot m on m.motorista = n.motorista left join vei v on v.placa = n.pe
+)
+select coalesce(jsonb_agg(jsonb_build_object(
+  'EMPRESA', codemp, 'NUNOTA', nunota, 'NUMNOTA', numnota,
+  'FATURAMENTO', to_char(dt_fatur at time zone 'America/Sao_Paulo','DD/MM/YYYY HH24:MI'),
+  'ENTREGA', to_char(dt_entrega,'DD/MM/YYYY'), 'REENTREGA', null, 'TIPO DEVOLUCAO', tipo_devolucao,
+  'RESULT OTIF', case when dt_entrega is not null and tipo_devolucao is null and dt_entrega <= prazo then 1 else 0 end,
+  'TRANSPORTADORA ENTREGA', case when usa_motorista then mot_transp else coalesce(app_transp, vei_transp) end,
+  'PLACA ENTREGA', case when usa_motorista then mot_placa else nullif(pe,'') end,
+  'TRANSPORTADORA REDESPACHO', transp_redesp, 'PLACA REDESPACHO', placa_transb,
+  'ROMANEIO', romaneio, 'PONTO APOIO', ponto_apoio, 'ROTA WMS', app_rota,
+  'NOMEPARC', nome_parc, 'CODPARC', codparc, 'MOTORISTA APP', motorista,
+  'FONTE TRANSPORTADORA', case when usa_motorista then 'Motorista do app (Sankhya: ' || coalesce(nullif(pe,''),'sem placa') || ')'
+    when app_transp is not null then 'Romaneio (Sankhya/app)' when vei_transp is not null then 'Placa no cadastro de veículos' else 'Sem transportadora' end,
+  'BAIXA APP', case when app_pendentes is null then 'Sem romaneio no app' when motorista is null then 'Sem motorista no app' else 'App' end,
+  'BAIXA CANHOTO', to_char(dh_baixa_canhoto at time zone 'America/Sao_Paulo','DD/MM/YYYY HH24:MI')
+)), '[]'::jsonb) from r
+$function$;
+
+CREATE OR REPLACE FUNCTION public.otif_painel(desde date, ate date) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+begin
+  perform otif.exigir_acesso();
+  if ate - desde > 92 then raise exception 'Período máximo: 3 meses'; end if;
+  return otif.otif_painel_dados(desde, ate);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.otif_app_romaneios(desde date, ate date) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+begin
+  perform otif.exigir_acesso();
+  return (select coalesce(jsonb_agg(to_jsonb(a) - 'importacao_id' - 'atualizado_em'), '[]'::jsonb) from otif.app_romaneio a where a.data between desde and ate);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.otif_status() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+begin
+  perform otif.exigir_acesso();
+  return jsonb_build_object(
+    'sankhya', (select max(finalizado_em) from otif.importacao where fonte='sankhya' and status='ok'),
+    'app', (select max(finalizado_em) from otif.importacao where fonte='app' and status='ok'),
+    'notas_min', (select min(dt_neg) from otif.sk_nota), 'notas_max', (select max(dt_neg) from otif.sk_nota));
+end $function$;
+
+revoke all on function otif.otif_painel_dados(date,date), public.otif_painel(date,date), public.otif_app_romaneios(date,date), public.otif_status() from public, anon;
+grant execute on function public.otif_painel(date,date), public.otif_app_romaneios(date,date), public.otif_status() to authenticated;
+-- Liberar alguém: insert into otif.usuario(email) values ('email@empresa');

@@ -194,6 +194,7 @@ tr.row-sel{background:#f2fbf4}
       <button data-view="fora" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></svg><span>Fora do OTIF</span><i id="navFora">0</i></button>
       <button data-view="reentregas" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h11a5 5 0 0 1 0 10H9M4 7l4-4M4 7l4 4"/></svg><span>Reentregas</span><i id="navRe">0</i></button>
       <button data-view="devolucoes" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 7H9a5 5 0 0 0 0 10h6M20 7l-4-4m4 4-4 4"/></svg><span>Devoluções</span><i id="navDev">0</i></button>
+      <button data-view="app" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>App de entregas</span></button>
       <button data-view="auditoria" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13h8M8 17h6"/></svg><span>Auditoria de NFs</span></button>
     </nav>
     <div class="op-state"><b><span id="stateDot" class="state-dot"></span><span id="stateTitle">Aguardando arquivos</span></b><small id="stateDetail">Nenhum dado permanece salvo</small></div>
@@ -201,7 +202,7 @@ tr.row-sel{background:#f2fbf4}
   <main class="main">
     <header class="top">
       <div><div class="crumb">GRF DISTRIBUIÇÃO / <span id="crumb">VISÃO GERAL</span></div><h2 id="pageTitle">Visão Geral</h2></div>
-      <div class="top-actions"><span class="updated" id="updated">Nenhum arquivo processado</span><button class="secondary" onclick="toggleFull()">Tela cheia</button><button class="btn import-btn" onclick="openImport()">＋ Importar planilhas</button></div>
+      <div class="top-actions"><span class="updated" id="updated">Nenhum arquivo processado</span><button class="secondary" onclick="toggleFull()">Tela cheia</button><button class="btn import-btn" onclick="openImport()">＋ Carregar dados</button></div>
     </header>
     <section id="globalFilters" class="filters hidden">
       <div class="field"><label>DATA INICIAL</label><input id="dataInicio" type="date" aria-label="Data inicial"></div>
@@ -281,6 +282,25 @@ tr.row-sel{background:#f2fbf4}
         <article class="panel data-table"><div class="panel-head"><div><span class="tag">PRAZO DE RECOLHA</span><h3>Acompanhamento por NF</h3><p>Quando não houver data suficiente, o painel sinaliza “Sem data”.</p></div><span id="devCount" class="count-badge">0 registros</span></div><div class="table-wrap"><table><thead><tr><th>NF</th><th>TIPO</th><th>INÍCIO</th><th>RECOLHA</th><th>DIAS</th><th>SLA 7 DIAS</th><th>TRANSPORTADORA</th><th>ASSISTENTE</th></tr></thead><tbody id="devTable"></tbody></table></div></article>
       </section>
 
+      <section id="view-app" class="view">
+        <div class="view-head"><div><span class="tag">APP DE MONITORAMENTO</span><h1>App de entregas</h1><p>Uso do app pelos motoristas: romaneios com motorista logado, entregas baixadas no app e volumes conferidos. Segue as datas e a transportadora dos filtros globais.</p></div></div>
+        <div id="appEmpty" class="panel"><b>Disponível ao carregar do Supabase.</b> Com planilhas, o painel não tem os dados do app.</div>
+        <div id="appBody" class="hidden">
+        <div class="kpis">
+          <div class="kpi"><label>ROMANEIOS</label><strong id="aRom">—</strong><small id="appCount">no filtro</small></div>
+          <div class="kpi"><label>ADESÃO</label><strong id="aAdesao">—</strong><small>romaneios com motorista no app</small></div>
+          <div class="kpi"><label>ENTREGAS BAIXADAS</label><strong id="aBaixa">—</strong><small>baixadas no app</small></div>
+          <div class="kpi"><label>VOLUMES CONFERIDOS</label><strong id="aConf">—</strong><small>conferência no app</small></div>
+          <div class="kpi"><label>NFs COM APP</label><strong id="aNfApp">—</strong><small>NFs do filtro com motorista no app</small></div>
+          <div class="kpi"><label>PELO MOTORISTA</label><strong id="aDriver">—</strong><small>NFs com transportadora definida pelo app</small></div>
+        </div>
+        <div class="two-col"><article class="panel"><div class="panel-head"><div><span class="tag">TRANSPORTADORAS</span><h3>Uso do app por transportadora</h3></div></div><div class="chart tall"><canvas id="appCarrierChart"></canvas></div></article><article class="panel"><div class="panel-head"><div><span class="tag">EVOLUÇÃO</span><h3>Uso do app por dia</h3></div></div><div class="chart tall"><canvas id="appDayChart"></canvas></div></article></div>
+        <article class="panel data-table"><div class="panel-head"><div><span class="tag">DETALHAMENTO</span><h3>Por transportadora</h3></div></div><div class="table-wrap"><table><thead><tr><th>TRANSPORTADORA</th><th>ROMANEIOS</th><th>ADESÃO</th><th>ENTREGAS</th><th>BAIXADAS NO APP</th><th>VOLUMES CONFERIDOS</th></tr></thead><tbody id="appCarrierTable"></tbody></table></div></article>
+        <article class="panel data-table"><div class="panel-head"><div><span class="tag">DETALHAMENTO</span><h3>Por ponto de apoio</h3></div></div><div class="table-wrap"><table><thead><tr><th>PONTO DE APOIO</th><th>ROMANEIOS</th><th>ADESÃO</th><th>ENTREGAS</th><th>BAIXADAS NO APP</th><th>VOLUMES CONFERIDOS</th></tr></thead><tbody id="appPaTable"></tbody></table></div></article>
+        <article class="panel data-table"><div class="panel-head"><div><span class="tag">DETALHAMENTO</span><h3>Por motorista</h3></div></div><div class="table-wrap"><table><thead><tr><th>MOTORISTA</th><th>TRANSPORTADORA</th><th>ROMANEIOS</th><th>ENTREGAS</th><th>BAIXADAS NO APP</th><th>VOLUMES CONFERIDOS</th></tr></thead><tbody id="appDriverTable"></tbody></table></div></article>
+        </div>
+      </section>
+
       <section id="view-auditoria" class="view"><div class="view-head"><div><span class="tag">CONFERÊNCIA DAS PLANILHAS</span><h1>Auditoria de NFs</h1><p>O que veio faltando ou incoerente nas duas planilhas, respeitando os filtros globais. Clique num cartão para ver as NFs.</p></div></div>
         <article class="panel" style="margin-bottom:16px"><div class="panel-head"><div><span class="tag">ERROS DA PLANILHA</span><h3>O que precisa ser acertado no Sankhya</h3><p>Cartão em cinza = nenhum caso. “Ainda não entregue” é acompanhamento, não erro de cadastro.</p></div><span id="errorSummary" class="count-badge">—</span></div><div id="errorGrid" class="err-grid"></div></article>
         <article class="panel" style="margin-bottom:16px"><div class="panel-head"><div><span class="tag">EDIÇÕES</span><h3>Transportadoras editadas</h3><p>Ficam salvas neste navegador e valem nas próximas importações. Exporte para levar a outro computador.</p></div><div class="ov-actions" style="margin:0"><span id="editCount" class="count-badge">0</span><button class="btn" onclick="exportEdits()">Exportar edições</button><label class="btn" style="display:inline-flex;align-items:center">Importar edições<input type="file" accept=".json" onchange="importEdits(this)" style="display:none"></label></div></div><div id="editList" class="ov-list"></div></article>
@@ -291,8 +311,14 @@ tr.row-sel{background:#f2fbf4}
 
 <div id="importModal" class="modal hidden">
   <div class="modal-card">
-    <div class="modal-head"><div><h2>Importar planilhas do OTIF</h2><p>As duas exportações da tela OTIF do Sankhya. Opcionais: o Diário de roteirização (agendamento) e o WMS (completa o que vier em branco). Nada é enviado ou acumulado.</p></div><button class="close-modal" onclick="closeImport()">×</button></div>
+    <div class="modal-head"><div><h2>Carregar dados do OTIF</h2><p>As duas exportações da tela OTIF do Sankhya. Opcionais: o Diário de roteirização (agendamento) e o WMS (completa o que vier em branco). Nada é enviado ou acumulado.</p></div><button class="close-modal" onclick="closeImport()">×</button></div>
     <div class="upload-grid">
+      <div class="upload-slot" style="grid-column:1/-1;border:1px solid #d7f5da;border-radius:12px;padding:14px;background:#f6fff7">
+        <label>CARREGAR DO SUPABASE · SANKHYA + APP (RECOMENDADO)</label>
+        <div id="sbLogin" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><input id="sbEmail" type="email" placeholder="E-mail" autocomplete="username" style="flex:1;min-width:180px;padding:9px;border:1px solid #ccd;border-radius:8px"><input id="sbSenha" type="password" placeholder="Senha" autocomplete="current-password" style="flex:1;min-width:140px;padding:9px;border:1px solid #ccd;border-radius:8px" onkeydown="if(event.key==='Enter')sbLogin()"><button class="btn" onclick="sbLogin()">Entrar</button></div>
+        <div id="sbLoaded" class="hidden" style="margin-top:8px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><div class="field"><label>FATURAMENTO DE</label><input id="sbDesde" type="date"></div><div class="field"><label>ATÉ</label><input id="sbAte" type="date"></div><button class="btn" onclick="loadFromSupabase()">Carregar dados</button><button class="secondary" onclick="sbLogout()">Sair (<span id="sbWho"></span>)</button></div><small id="sbInfo" style="display:block;margin-top:6px;color:#657086"></small></div>
+        <small style="display:block;margin-top:6px;color:#657086">Ou importe as planilhas abaixo, como antes (reserva).</small>
+      </div>
       <div class="upload-slot"><label>1 · OTIF SANKHYA — EMPRESA 2</label><label class="dropzone" id="drop1" for="file1"><input id="file1" type="file" accept=".xls,.xlsx,.xlsm"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12m0-12-4 4m4-4 4 4M4 17v4h16v-4"/></svg><b>OTIF da empresa 2</b><small>Exportação da tela OTIF · NUMNOTA, ENTREGA, RESULT OTIF</small></span></label><div id="fileMeta1" class="file-meta"></div></div>
       <div class="upload-slot"><label>2 · OTIF SANKHYA — EMPRESA 5</label><label class="dropzone" id="drop2" for="file2"><input id="file2" type="file" accept=".xls,.xlsx,.xlsm"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12m0-12-4 4m4-4 4 4M4 17v4h16v-4"/></svg><b>OTIF da empresa 5</b><small>Mesmas colunas da empresa 2</small></span></label><div id="fileMeta2" class="file-meta"></div></div>
       <div class="upload-slot"><label>3 · DIÁRIO DE ROTEIRIZAÇÃO (OPCIONAL)</label><label class="dropzone" id="drop3" for="file3"><input id="file3" type="file" accept=".xlsx,.xlsm"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12m0-12-4 4m4-4 4 4M4 17v4h16v-4"/></svg><b>Só para o agendamento</b><small>Coluna O: "AGENDADO dd/mm" · romaneio do OTIF → romaneio do diário</small></span></label><div id="fileMeta3" class="file-meta"></div></div>
@@ -838,6 +864,79 @@ document.addEventListener('DOMContentLoaded',()=>{
   [1,2,3,4].forEach(n=>{const input=document.getElementById('file'+n),drop=document.getElementById('drop'+n);input.addEventListener('change',()=>fileSelected(n));['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',ev=>{const files=[...ev.dataTransfer.files].slice(0,input.multiple?20:1);if(files.length){const dt=new DataTransfer();files.forEach(f=>dt.items.add(f));input.files=dt.files;fileSelected(n)}})});
   ['dataInicio','dataFim'].forEach(id=>document.getElementById(id).addEventListener('change',()=>dateFilterChanged(id)));['transportadora','assistente','perfil','cidade','rota'].forEach(id=>document.getElementById(id).addEventListener('change',applyFilters));let timer;document.getElementById('busca').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(applyFilters,250)});
 });
+
+</script>
+<script>
+/* ===== v18: dados direto do Supabase (Sankhya + app de entregas), com login ===== */
+const SB_URL='https://cbcfxclmhkwgyyfifcjs.supabase.co';
+const SB_KEY='sb_publishable_Ik3JcBLPkWYjFSuflsA0Dw_KrzQrEWK';
+const SB_SESSION='otif_sb_sessao_v1';
+state.appRom=[];state.fromSupabase=false;
+function sbSession(){try{return JSON.parse(sessionStorage.getItem(SB_SESSION)||'null')}catch(e){return null}}
+function sbSave(s){if(s)sessionStorage.setItem(SB_SESSION,JSON.stringify({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+(s.expires_in||3600),email:s.user?.email||sbSession()?.email}));else sessionStorage.removeItem(SB_SESSION);sbRenderLogin()}
+async function sbAuth(body,grant){const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=${grant}`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.msg||'Login recusado. Confira e-mail e senha.');return j}
+async function sbToken(){let s=sbSession();if(!s)throw new Error('Entre com seu e-mail e senha.');if(s.expires_at-60<Date.now()/1000){try{sbSave(await sbAuth({refresh_token:s.refresh_token},'refresh_token'));s=sbSession()}catch(e){sbSave(null);throw new Error('Sessão expirada. Entre de novo.')}}return s.access_token}
+async function sbRpc(fn,args){const t=await sbToken();const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(args||{})});const j=await r.json().catch(()=>null);if(!r.ok){const m=(j&&(j.message||j.hint))||('Erro '+r.status);throw new Error(/sem acesso/i.test(m)?'Seu usuário ainda não foi liberado para o painel OTIF.':m)}return j}
+async function sbLogin(){hideModalError();const email=document.getElementById('sbEmail').value.trim(),senha=document.getElementById('sbSenha').value;if(!email||!senha){showModalError('Informe e-mail e senha.');return}
+  try{showLoad(true);const s=await sbAuth({email,password:senha},'password');sbSave(s);document.getElementById('sbSenha').value='';await sbStatus()}catch(e){showModalError(e.message)}finally{showLoad(false)}}
+function sbLogout(){sbSave(null)}
+function sbRenderLogin(){const s=sbSession();const a=document.getElementById('sbLogin'),b=document.getElementById('sbLoaded');if(!a)return;a.classList.toggle('hidden',!!s);b.classList.toggle('hidden',!s);setText('sbWho',s?.email||'')}
+async function sbStatus(){try{const st=await sbRpc('otif_status');const f=d=>d?new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';setText('sbInfo',`Notas de ${st.notas_min?formatDate(parseDate(st.notas_min)):'—'} a ${st.notas_max?formatDate(parseDate(st.notas_max)):'—'} · Sankhya atualizado ${f(st.sankhya)} · app ${f(st.app)}`)}catch(e){setText('sbInfo',e.message)}}
+function sbDefaultDates(){const d=new Date(),i=document.getElementById('sbDesde'),f=document.getElementById('sbAte');if(!i.value){const s=new Date(d.getFullYear(),d.getMonth(),1);i.value=dateKey(s)}if(!f.value)f.value=dateKey(d)}
+async function loadFromSupabase(){
+  hideModalError();const desde=document.getElementById('sbDesde').value,ate=document.getElementById('sbAte').value;
+  if(!desde||!ate||desde>ate){showModalError('Escolha o período de faturamento.');return}
+  showLoad(true);
+  try{
+    const [dados,app]=await Promise.all([sbRpc('otif_painel',{desde,ate}),sbRpc('otif_app_romaneios',{desde,ate})]);
+    if(!dados.length)throw new Error('Nenhuma nota nesse período no Supabase.');
+    const extra=new Map();const parsed=[];
+    for(const emp of COMPANIES){
+      const linhas=dados.filter(d=>String(d.EMPRESA)===emp);if(!linhas.length)continue;
+      const head=Object.keys(linhas[0]);const matrix=[head,...linhas.map(o=>head.map(k=>o[k]===null||o[k]===undefined?'':String(o[k])))];
+      linhas.forEach(o=>extra.set(emp+'|'+o.NUMNOTA,o));
+      parsed.push(parseOtif({name:'Supabase'},{matrix,row:0,name:'Sankhya + app'},emp));
+    }
+    state.all=parsed.flatMap(p=>p.records);state.sources=parsed.map(p=>({...p.source,file:'Supabase (Sankhya + app)'}));
+    state.diary=null;state.wms=null;state.wmsExcluded={};
+    state.all.forEach((r,i)=>{const o=extra.get(r.company+'|'+r.nf)||{};r.appMotorista=o['MOTORISTA APP']||'';r.fonteTransp=o['FONTE TRANSPORTADORA']||'';r.baixaApp=o['BAIXA APP']||'';r.byDriver=/^Motorista do app/.test(r.fonteTransp);
+      r._i=i;applyRouteGrade(r);applyIdentity(r);applyAgenda(r,null)});
+    state.appRom=(app||[]).map(a=>({...a,dataD:parseDate(a.data)}));state.fromSupabase=true;state.errFilter=null;
+    closeImport();activateDashboard();
+    setText('stateTitle','Supabase · Sankhya + app');setText('stateDetail',`Faturamento de ${formatDate(parseDate(desde))} a ${formatDate(parseDate(ate))} · atualizado todo dia às 6h30/6h50`);
+    resetFilters();applyFilters();
+    const drv=state.all.filter(r=>r.byDriver).length;
+    toast(`${num(state.all.length)} NFs carregadas do Supabase.${drv?` ${num(drv)} com transportadora pelo motorista do app.`:''}`,'ok');
+  }catch(e){console.error(e);openImport();showModalError(e.message||'Não foi possível carregar do Supabase.')}
+  finally{showLoad(false)}
+}
+/* Auditoria: transportadora definida pelo motorista do app (Sankhya sem placa ou com RKS) */
+ERROR_CHECKS.splice(ERROR_CHECKS.length-1,0,{id:'pelaApp',label:'Transportadora pelo motorista do app',hint:'Sankhya sem placa ou com placa RKS: a transportadora veio do motorista que fez login no app (a que ele mais usa nos outros romaneios). Confira.',test:r=>!!r.byDriver,warn:true});
+/* ===== Aba App de entregas ===== */
+function appAgg(list,keyFn){const m=new Map();list.forEach(a=>{const k=keyFn(a)||'NÃO INFORMADO';if(!m.has(k))m.set(k,{name:k,rom:0,comMot:0,ent:0,pend:0,vc:0,vt:0});const g=m.get(k);g.rom++;g.comMot+=a.motorista?1:0;g.ent+=a.entregas||0;g.pend+=a.pendentes||0;g.vc+=a.volumes_conferidos||0;g.vt+=a.volumes_total||0});
+  return [...m.values()].map(g=>({...g,adesao:rate(g.comMot,g.rom),baixa:rate(g.ent-g.pend,g.ent),conf:rate(g.vc,g.vt)})).sort((a,b)=>b.rom-a.rom)}
+function appFiltered(){const ini=document.getElementById('dataInicio').value,fim=document.getElementById('dataFim').value,tr=filterValue('transportadora');
+  return state.appRom.filter(a=>(!ini||a.data>=ini)&&(!fim||a.data<=fim)&&(tr==='all'||normalizeText(a.transportadora)===normalizeText(tr)||!tr))}
+function renderApp(rows){
+  const view=document.getElementById('view-app');if(!view)return;
+  if(!state.fromSupabase){document.getElementById('appEmpty').classList.remove('hidden');document.getElementById('appBody').classList.add('hidden');return}
+  document.getElementById('appEmpty').classList.add('hidden');document.getElementById('appBody').classList.remove('hidden');
+  const list=appFiltered();const t=appAgg(list,()=> 'TOTAL')[0]||{rom:0,adesao:0,baixa:0,conf:0,ent:0};
+  setText('aRom',num(t.rom));setText('aAdesao',pct(t.adesao));setText('aBaixa',pct(t.baixa));setText('aConf',pct(t.conf));
+  const nfApp=rows.filter(r=>r.baixaApp==='App').length;setText('aNfApp',pct(rate(nfApp,rows.length)));setText('aDriver',num(rows.filter(r=>r.byDriver).length));
+  const byT=appAgg(list,a=>a.transportadora);const o=baseChartOptions(true,true);o.plugins.legend.display=true;
+  const top=byT.slice(0,14);createChart('appCarrierChart','bar',{labels:top.map(g=>g.name),datasets:[{label:'Romaneios com motorista no app',data:top.map(g=>g.adesao),backgroundColor:'#00C515',borderRadius:4},{label:'Entregas baixadas no app',data:top.map(g=>g.baixa),backgroundColor:'#535354',borderRadius:4}]},o);
+  const byDay=appAgg(list,a=>a.data).sort((a,b)=>a.name.localeCompare(b.name));lineChart('appDayChart',byDay.map(g=>formatDate(parseDate(g.name))),[{label:'Adesão (romaneios com motorista)',data:byDay.map(g=>g.adesao),borderColor:'#00C515',backgroundColor:'rgba(0,197,21,.08)',fill:true,tension:.3},{label:'Entregas baixadas no app',data:byDay.map(g=>g.baixa),borderColor:'#535354',tension:.3}],true);
+  const line=g=>`<tr><td><b>${esc(g.name)}</b></td><td>${num(g.rom)}</td><td>${pct(g.adesao)}</td><td>${num(g.ent)}</td><td>${pct(g.baixa)}</td><td>${pct(g.conf)}</td></tr>`;
+  table('appCarrierTable',byT,200,line,6);table('appPaTable',appAgg(list,a=>a.ponto_apoio),200,line,6);
+  const byM=appAgg(list.filter(a=>a.motorista),a=>a.motorista).map(g=>({...g,tr:uniq(list.filter(a=>a.motorista===g.name).map(a=>a.transportadora)).join(', ')}));
+  table('appDriverTable',byM,400,g=>`<tr><td><b>${esc(g.name)}</b></td><td>${esc(g.tr)}</td><td>${num(g.rom)}</td><td>${num(g.ent)}</td><td>${pct(g.baixa)}</td><td>${pct(g.conf)}</td></tr>`,6);
+  setText('appCount',`${num(list.length)} romaneios no filtro`);
+}
+const _renderAllV17=renderAll;
+renderAll=function(){_renderAllV17();renderApp(state.filtered);if(state.fromSupabase){const el=document.getElementById('sourceNotes');if(el)el.insertAdjacentHTML('beforeend','<span class="source-chip muted">Reentrega ainda não vem do Sankhya (aguardando acesso da TI)</span>')}};
+document.addEventListener('DOMContentLoaded',()=>{sbRenderLogin();sbDefaultDates();if(sbSession())sbStatus()});
+if(document.readyState!=='loading'){sbRenderLogin();sbDefaultDates();if(sbSession())sbStatus()}
 
 </script>
 </body>

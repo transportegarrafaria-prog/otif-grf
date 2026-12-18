@@ -61,7 +61,7 @@ const CAMPOS_NOTA = ["NUNOTA","NUMNOTA","CODEMP","CODTIPOPER","STATUSNOTA","DTNE
   "AD_NROROMANEIO","AD_ROMANEIOTRANSB","AD_PONTOAPOIO","AD_IDROTA","PLACA","AD_PLACAENTREGA","AD_PLACATRANSB",
   "AD_PARCTRANSPREDESP","AD_CODPARCTRANSPREDESP","AD_DATAENTREGA","AD_DTENTREGAWMS","AD_PEDIDOENTREGUE","AD_CANHOTORECEBIDO",
   "AD_DHBAIXACANHOTO","AD_CODUSUCANHOTO","AD_TIPODEVOLUCAO","AD_MOTIVODEVOLUCAO","AD_ERPCFATPARCIAL",
-  "AD_DTREGREENT","AD_DATAREENTREGA","AD_MOTIVOREENTREGA","AD_PLACAREENTREGA","AD_REENTREGA2","AD_PLACARENTREGAREENT"].join(",");
+  "AD_DTREGREENT","AD_DATAREENTREGA","AD_MOTIVOREENTREGA","AD_PLACAREENTREGA","AD_REENTREGA2","AD_PLACARENTREGAREENT","CODUFDESTINO"].join(",");
 
 const nota = (r: Linha, imp: number) => ({
   nunota: int(r.NUNOTA), numnota: int(r.NUMNOTA), codemp: int(r.CODEMP), codtipoper: int(r.CODTIPOPER),
@@ -74,7 +74,7 @@ const nota = (r: Linha, imp: number) => ({
   canhoto_recebido: txt(r.AD_CANHOTORECEBIDO), dh_baixa_canhoto: dh(r.AD_DHBAIXACANHOTO), codusu_canhoto: int0(r.AD_CODUSUCANHOTO),
   tipo_devolucao: int0(r.AD_TIPODEVOLUCAO), motivo_devolucao: int0(r.AD_MOTIVODEVOLUCAO), fat_parcial: txt(r.AD_ERPCFATPARCIAL),
   dt_reg_reentrega: data(r.AD_DTREGREENT), dt_reentrega: data(r.AD_DATAREENTREGA), motivo_reentrega: int0(r.AD_MOTIVOREENTREGA),
-  placa_reentrega: txt(r.AD_PLACAREENTREGA), dt_reentrega2: data(r.AD_REENTREGA2), placa_reentrega2: txt(r.AD_PLACARENTREGAREENT),
+  placa_reentrega: txt(r.AD_PLACAREENTREGA), dt_reentrega2: data(r.AD_REENTREGA2), placa_reentrega2: txt(r.AD_PLACARENTREGAREENT), uf_destino: int0(r.CODUFDESTINO),
   importacao_id: imp,
 });
 
@@ -154,7 +154,7 @@ async function tratar(req: Request): Promise<Response> {
           codusu_canhoto = excluded.codusu_canhoto, tipo_devolucao = excluded.tipo_devolucao, motivo_devolucao = excluded.motivo_devolucao,
           fat_parcial = excluded.fat_parcial, dt_reg_reentrega = excluded.dt_reg_reentrega,
           dt_reentrega = excluded.dt_reentrega, motivo_reentrega = excluded.motivo_reentrega, placa_reentrega = excluded.placa_reentrega,
-          dt_reentrega2 = excluded.dt_reentrega2, placa_reentrega2 = excluded.placa_reentrega2, importacao_id = excluded.importacao_id, atualizado_em = now()`;
+          dt_reentrega2 = excluded.dt_reentrega2, placa_reentrega2 = excluded.placa_reentrega2, uf_destino = excluded.uf_destino, importacao_id = excluded.importacao_id, atualizado_em = now()`;
         lidas += conv.length;
         if (!mais || !linhas.length) break;
       }

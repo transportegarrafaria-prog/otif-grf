@@ -882,7 +882,7 @@ async function sbLogin(){hideModalError();const email=document.getElementById('s
 function sbLogout(){sbSave(null)}
 function sbRenderLogin(){}
 async function sbStatus(){try{const st=await sbRpc('otif_status');const f=d=>d?new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';setText('sbInfo',`Notas de ${st.notas_min?formatDate(parseDate(st.notas_min)):'—'} a ${st.notas_max?formatDate(parseDate(st.notas_max)):'—'} · Sankhya atualizado ${f(st.sankhya)} · app ${f(st.app)}`)}catch(e){setText('sbInfo',e.message)}}
-function sbDefaultDates(){const d=new Date(),i=document.getElementById('sbDesde'),f=document.getElementById('sbAte');if(!i.value){const s=new Date(d.getFullYear(),d.getMonth(),1);i.value=dateKey(s)}if(!f.value)f.value=dateKey(d)}
+function sbDefaultDates(){const d=new Date(),i=document.getElementById('sbDesde'),f=document.getElementById('sbAte');if(!i.value){const s=new Date(d.getFullYear(),d.getMonth()-2,1);i.value=dateKey(s)}if(!f.value)f.value=dateKey(d)}
 async function loadFromSupabase(){
   hideModalError();const desde=document.getElementById('sbDesde').value,ate=document.getElementById('sbAte').value;
   if(!desde||!ate||desde>ate){showModalError('Escolha o período de faturamento.');return}

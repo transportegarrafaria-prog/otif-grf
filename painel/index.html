@@ -888,7 +888,10 @@ async function loadFromSupabase(){
   if(!desde||!ate||desde>ate){showModalError('Escolha o período de faturamento.');return}
   showLoad(true);
   try{
-    const [dados,app]=await Promise.all([sbRpc('otif_painel',{desde,ate}),sbRpc('otif_app_romaneios',{desde,ate})]);
+    const faixas=[];for(let d=desde;d<=ate;){const f=new Date(Date.parse(d)+30*864e5).toISOString().slice(0,10);const fim=f<ate?f:ate;faixas.push([d,fim]);d=new Date(Date.parse(fim)+864e5).toISOString().slice(0,10)}
+    const partes=await Promise.all(faixas.map(([d,f])=>sbRpc('otif_painel',{desde:d,ate:f})));
+    const app=await sbRpc('otif_app_romaneios',{desde,ate});
+    const dados=[];for(const pt of partes){if(Array.isArray(pt)){dados.push(...pt);continue}const c=pt.c||[];for(const l of pt.r||[]){const o={};c.forEach((k,i)=>o[k]=l[i]);dados.push(o)}}
     if(!dados.length)throw new Error('Nenhuma nota nesse período no Supabase.');
     const extra=new Map();const parsed=[];
     for(const emp of COMPANIES){

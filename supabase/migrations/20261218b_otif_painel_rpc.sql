@@ -275,3 +275,5 @@ end $function$;
 revoke all on function otif.otif_painel_dados(date,date), public.otif_painel(date,date) from public;
 grant execute on function public.otif_painel(date,date) to anon, authenticated;
 -- select cron.schedule('otif-atualizar-painel-diario', '30 10 * * *', $$select otif.atualizar_painel((now() at time zone 'America/Sao_Paulo')::date - 60, (now() at time zone 'America/Sao_Paulo')::date)$$);
+-- 18/12 (auditoria): painel_calc completa Transportadora Redespacho pela placa de transbordo no cadastro de veículos
+--   (v2 = vei por placa_transb; saída coalesce(transp_redesp, v2.nome_parc)) e tira VENDA A ORDEM (971) sem romaneio.

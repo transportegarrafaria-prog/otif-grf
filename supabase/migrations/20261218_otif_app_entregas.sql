@@ -52,3 +52,30 @@ create extension if not exists pg_cron;
 --   url := 'https://<PROJETO>.supabase.co/functions/v1/importar-app',
 --   headers := jsonb_build_object('Content-Type','application/json','x-import-token',(select import_token from otif.config)),
 --   body := '{"origem":"agendada"}'::jsonb, timeout_milliseconds := 150000)$$);
+
+-- Sankhya: notas de venda e veículos (importar-sankhya)
+alter table otif.config
+  add column sk_empresas int[] not null default '{2,5}',
+  add column sk_tipos_venda int[] not null default '{900,902,904,971,914}',
+  add column sk_dias_retroativos int not null default 10,
+  add column sankhya_url text;  -- preenchido direto no banco
+alter table otif.importacao add column notas int, add column veiculos int;
+
+create table otif.sk_nota (
+  nunota bigint primary key, numnota bigint, codemp int, codtipoper int, desc_tipoper text, statusnota text,
+  dt_neg date, dt_fatur timestamptz, vlr_nota numeric, codparc int, nome_parc text, perfil text,
+  romaneio bigint, romaneio_transb bigint, ponto_apoio text, id_rota int,
+  placa text, placa_entrega text, placa_transb text, transp_redesp text, codparc_transp_redesp int,
+  dt_entrega date, dt_entrega_wms date, pedido_entregue text, canhoto_recebido text,
+  dh_baixa_canhoto timestamptz, codusu_canhoto int, tipo_devolucao int, motivo_devolucao int, fat_parcial text,
+  importacao_id bigint references otif.importacao(id), atualizado_em timestamptz not null default now()
+);
+create index on otif.sk_nota (dt_neg);
+create index on otif.sk_nota (romaneio);
+create index on otif.sk_nota (numnota);
+create table otif.sk_veiculo (
+  codveiculo int primary key, placa text, codparc int, nome_parc text, ativo text, atualizado_em timestamptz not null default now()
+);
+create index on otif.sk_veiculo (placa);
+alter table otif.sk_nota enable row level security;
+alter table otif.sk_veiculo enable row level security;

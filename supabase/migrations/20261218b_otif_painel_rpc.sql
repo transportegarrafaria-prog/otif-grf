@@ -102,3 +102,10 @@ alter table otif.sk_nota add column if not exists dt_reg_reentrega date, add col
 create table if not exists otif.motivo_reentrega (codigo int primary key, descricao text not null);
 alter table otif.motivo_reentrega enable row level security;
 -- Códigos 1–33 conforme a lista do campo AD_MOTIVOREENTREGA (carregados direto no banco em 18/12/2026)
+
+-- 18/12 (decisão do Deivid): painel sem login, acesso pelo link
+CREATE OR REPLACE FUNCTION otif.exigir_acesso() RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+begin
+  return;
+end $function$;
+grant execute on function public.otif_painel(date,date), public.otif_app_romaneios(date,date), public.otif_status() to anon;

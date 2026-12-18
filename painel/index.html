@@ -215,7 +215,7 @@ tr.row-sel{background:#f2fbf4}
     </section>
     <div class="content">
       <section id="emptyHome" class="empty-home">
-        <div class="empty-card"><div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 18v3h16v-3"/></svg></div><h2>Carregue as bases de OTIF</h2><p>Selecione as duas planilhas do OTIF do Sankhya (empresa 2 e empresa 5). O painel mostra o que veio nelas, sem regras nem cruzamentos, e aponta os erros encontrados. Os dados somem ao fechar ou atualizar a página.</p><button class="primary" onclick="openImport()">Selecionar planilhas</button></div>
+        <div class="empty-card"><div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 18v3h16v-3"/></svg></div><h2>Carregando o OTIF do Supabase…</h2><p>Notas do Sankhya e romaneios do app de entregas, atualizados todo dia às 6h30 e 6h50. Para trocar o período, use “Carregar dados”.</p><button class="primary" onclick="openImport()">Escolher período</button></div>
       </section>
 
       <section id="view-geral" class="view hidden">
@@ -315,8 +315,8 @@ tr.row-sel{background:#f2fbf4}
     <div class="upload-grid">
       <div class="upload-slot" style="grid-column:1/-1;border:1px solid #d7f5da;border-radius:12px;padding:14px;background:#f6fff7">
         <label>CARREGAR DO SUPABASE · SANKHYA + APP (RECOMENDADO)</label>
-        <div id="sbLogin" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><input id="sbEmail" type="email" placeholder="E-mail" autocomplete="username" style="flex:1;min-width:180px;padding:9px;border:1px solid #ccd;border-radius:8px"><input id="sbSenha" type="password" placeholder="Senha" autocomplete="current-password" style="flex:1;min-width:140px;padding:9px;border:1px solid #ccd;border-radius:8px" onkeydown="if(event.key==='Enter')sbLogin()"><button class="btn" onclick="sbLogin()">Entrar</button></div>
-        <div id="sbLoaded" class="hidden" style="margin-top:8px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><div class="field"><label>FATURAMENTO DE</label><input id="sbDesde" type="date"></div><div class="field"><label>ATÉ</label><input id="sbAte" type="date"></div><button class="btn" onclick="loadFromSupabase()">Carregar dados</button><button class="secondary" onclick="sbLogout()">Sair (<span id="sbWho"></span>)</button></div><small id="sbInfo" style="display:block;margin-top:6px;color:#657086"></small></div>
+        
+        <div id="sbLoaded" style="margin-top:8px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><div class="field"><label>FATURAMENTO DE</label><input id="sbDesde" type="date"></div><div class="field"><label>ATÉ</label><input id="sbAte" type="date"></div><button class="btn" onclick="loadFromSupabase()">Carregar dados</button></div><small id="sbInfo" style="display:block;margin-top:6px;color:#657086"></small></div>
         <small style="display:block;margin-top:6px;color:#657086">Ou importe as planilhas abaixo, como antes (reserva).</small>
       </div>
       <div class="upload-slot"><label>1 · OTIF SANKHYA — EMPRESA 2</label><label class="dropzone" id="drop1" for="file1"><input id="file1" type="file" accept=".xls,.xlsx,.xlsm"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12m0-12-4 4m4-4 4 4M4 17v4h16v-4"/></svg><b>OTIF da empresa 2</b><small>Exportação da tela OTIF · NUMNOTA, ENTREGA, RESULT OTIF</small></span></label><div id="fileMeta1" class="file-meta"></div></div>
@@ -375,7 +375,7 @@ const ASSISTANT_RULES=[
   {test:c=>c.includes('JET OIL'),assistant:'EBER'},
   {test:c=>c.includes('GB TRANSPORTES'),assistant:'TALITA'}
 ];
-function closeIntro(){const el=document.getElementById('intro');if(!el)return;el.classList.add('out');setTimeout(()=>{el.remove();if(!state.all.length)openImport()},700)}
+function closeIntro(){const el=document.getElementById('intro');if(!el)return;el.classList.add('out');setTimeout(()=>{el.remove()},700)}
 setTimeout(closeIntro,3600);
 
 function openImport(){document.getElementById('importModal').classList.remove('hidden');hideModalError()}
@@ -875,12 +875,12 @@ state.appRom=[];state.fromSupabase=false;
 function sbSession(){try{return JSON.parse(sessionStorage.getItem(SB_SESSION)||'null')}catch(e){return null}}
 function sbSave(s){if(s)sessionStorage.setItem(SB_SESSION,JSON.stringify({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+(s.expires_in||3600),email:s.user?.email||sbSession()?.email}));else sessionStorage.removeItem(SB_SESSION);sbRenderLogin()}
 async function sbAuth(body,grant){const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=${grant}`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.msg||'Login recusado. Confira e-mail e senha.');return j}
-async function sbToken(){let s=sbSession();if(!s)throw new Error('Entre com seu e-mail e senha.');if(s.expires_at-60<Date.now()/1000){try{sbSave(await sbAuth({refresh_token:s.refresh_token},'refresh_token'));s=sbSession()}catch(e){sbSave(null);throw new Error('Sessão expirada. Entre de novo.')}}return s.access_token}
+async function sbToken(){return SB_KEY}
 async function sbRpc(fn,args){const t=await sbToken();const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(args||{})});const j=await r.json().catch(()=>null);if(!r.ok){const m=(j&&(j.message||j.hint))||('Erro '+r.status);throw new Error(/sem acesso/i.test(m)?'Seu usuário ainda não foi liberado para o painel OTIF.':m)}return j}
 async function sbLogin(){hideModalError();const email=document.getElementById('sbEmail').value.trim(),senha=document.getElementById('sbSenha').value;if(!email||!senha){showModalError('Informe e-mail e senha.');return}
   try{showLoad(true);const s=await sbAuth({email,password:senha},'password');sbSave(s);document.getElementById('sbSenha').value='';await sbStatus()}catch(e){showModalError(e.message)}finally{showLoad(false)}}
 function sbLogout(){sbSave(null)}
-function sbRenderLogin(){const s=sbSession();const a=document.getElementById('sbLogin'),b=document.getElementById('sbLoaded');if(!a)return;a.classList.toggle('hidden',!!s);b.classList.toggle('hidden',!s);setText('sbWho',s?.email||'')}
+function sbRenderLogin(){}
 async function sbStatus(){try{const st=await sbRpc('otif_status');const f=d=>d?new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';setText('sbInfo',`Notas de ${st.notas_min?formatDate(parseDate(st.notas_min)):'—'} a ${st.notas_max?formatDate(parseDate(st.notas_max)):'—'} · Sankhya atualizado ${f(st.sankhya)} · app ${f(st.app)}`)}catch(e){setText('sbInfo',e.message)}}
 function sbDefaultDates(){const d=new Date(),i=document.getElementById('sbDesde'),f=document.getElementById('sbAte');if(!i.value){const s=new Date(d.getFullYear(),d.getMonth(),1);i.value=dateKey(s)}if(!f.value)f.value=dateKey(d)}
 async function loadFromSupabase(){
@@ -935,8 +935,8 @@ function renderApp(rows){
 }
 const _renderAllV17=renderAll;
 renderAll=function(){_renderAllV17();renderApp(state.filtered);};
-document.addEventListener('DOMContentLoaded',()=>{sbRenderLogin();sbDefaultDates();if(sbSession())sbStatus()});
-if(document.readyState!=='loading'){sbRenderLogin();sbDefaultDates();if(sbSession())sbStatus()}
+function sbIniciar(){sbDefaultDates();sbStatus();loadFromSupabase()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sbIniciar);else sbIniciar();
 
 </script>
 </body>

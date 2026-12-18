@@ -103,29 +103,32 @@ async function tratar(req: Request): Promise<Response> {
   const ate: string = corpo.ate ?? hoje;
   const desde: string = corpo.desde ?? new Date(Date.parse(ate) - cfg.sk_dias_retroativos * 86400_000).toISOString().slice(0, 10);
   const origem = ["manual", "agendada", "carga_inicial"].includes(corpo.origem) ? corpo.origem : "manual";
+  // Continuação antiga (sem "dia") é ignorada: a paginação agora é por dia
+  if (corpo.pagina !== undefined && corpo.dia === undefined) return json({ ignorado: "continuação antiga" });
+  let dia: string = corpo.dia ?? desde;
   let pag = Number(corpo.pagina ?? 0);
   const [imp] = await sql`insert into otif.importacao (fonte, origem, desde, ate) values ('sankhya', ${origem}, ${desde}, ${ate}) returning id`;
   const inicio = Date.now();
   let lidas = 0, veic = 0, s: string | null = null;
   try {
     s = await login();
-    if (pag === 0 && corpo.veiculos !== false) veic = await importarVeiculos(s);
-    const filtro = `this.CODEMP IN (${cfg.sk_empresas.join(",")}) AND this.TIPMOV = 'V' AND this.CODTIPOPER IN (${cfg.sk_tipos_venda.join(",")}) AND this.DTNEG >= ? AND this.DTNEG <= ?`;
-    const params = [{ $: br(desde), type: "D" }, { $: br(ate), type: "D" }];
-    for (; ; pag++) {
-      if (Date.now() - inicio > LIMITE_MS) {
-        const cont = fetch(SELF_URL, { method: "POST", headers: { "Content-Type": "application/json", "x-import-token": token },
-          body: JSON.stringify({ ...corpo, desde, ate, pagina: pag, origem, veiculos: false }) }).catch(() => {});
-        // @ts-ignore EdgeRuntime existe no Supabase
-        if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(cont);
-        await sql`update otif.importacao set status = 'continua', finalizado_em = now(), notas = ${lidas}, veiculos = ${veic}, erro = ${"continua na página " + pag} where id = ${imp.id}`;
-        return json({ importacao: imp.id, desde, ate, notas: lidas, continua_na_pagina: pag });
-      }
-      const { linhas, mais } = await pagina(s, "CabecalhoNota", filtro, params, pag, CAMPOS_NOTA, "this.NUNOTA");
-      const conv = linhas.map((l) => nota(l, imp.id));
-      for (let i = 0; i < conv.length; i += 200) {
-        const lote = conv.slice(i, i + 200).filter((l) => l.nunota);
-        if (lote.length) await sql`insert into otif.sk_nota ${sql(lote)} on conflict (nunota) do update set
+    if (corpo.dia === undefined && corpo.veiculos !== false) veic = await importarVeiculos(s);
+    const filtro = `this.CODEMP IN (${cfg.sk_empresas.join(",")}) AND this.TIPMOV = 'V' AND this.CODTIPOPER IN (${cfg.sk_tipos_venda.join(",")}) AND this.DTNEG = ?`;
+    // Um dia por vez: a paginação do Sankhya fica lenta com páginas altas
+    for (; dia <= ate; dia = new Date(Date.parse(dia) + 86400_000).toISOString().slice(0, 10), pag = 0) {
+      const params = [{ $: br(dia), type: "D" }];
+      for (; ; pag++) {
+        if (Date.now() - inicio > LIMITE_MS) {
+          const cont = fetch(SELF_URL, { method: "POST", headers: { "Content-Type": "application/json", "x-import-token": token },
+            body: JSON.stringify({ ...corpo, desde, ate, dia, pagina: pag, origem, veiculos: false }) }).catch(() => {});
+          // @ts-ignore EdgeRuntime existe no Supabase
+          if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(cont);
+          await sql`update otif.importacao set status = 'continua', finalizado_em = now(), notas = ${lidas}, veiculos = ${veic}, erro = ${"continua em " + dia + " página " + pag} where id = ${imp.id}`;
+          return json({ importacao: imp.id, desde, ate, notas: lidas, continua_em: dia, pagina: pag });
+        }
+        const { linhas, mais } = await pagina(s, "CabecalhoNota", filtro, params, pag, CAMPOS_NOTA, "this.NUNOTA");
+        const conv = linhas.map((l) => nota(l, imp.id)).filter((l) => l.nunota);
+        if (conv.length) await sql`insert into otif.sk_nota ${sql(conv)} on conflict (nunota) do update set
           numnota = excluded.numnota, codemp = excluded.codemp, codtipoper = excluded.codtipoper, desc_tipoper = excluded.desc_tipoper,
           statusnota = excluded.statusnota, dt_neg = excluded.dt_neg, dt_fatur = excluded.dt_fatur, vlr_nota = excluded.vlr_nota,
           codparc = excluded.codparc, nome_parc = excluded.nome_parc, perfil = excluded.perfil, romaneio = excluded.romaneio,
@@ -135,9 +138,9 @@ async function tratar(req: Request): Promise<Response> {
           pedido_entregue = excluded.pedido_entregue, canhoto_recebido = excluded.canhoto_recebido, dh_baixa_canhoto = excluded.dh_baixa_canhoto,
           codusu_canhoto = excluded.codusu_canhoto, tipo_devolucao = excluded.tipo_devolucao, motivo_devolucao = excluded.motivo_devolucao,
           fat_parcial = excluded.fat_parcial, importacao_id = excluded.importacao_id, atualizado_em = now()`;
+        lidas += conv.length;
+        if (!mais || !linhas.length) break;
       }
-      lidas += conv.length;
-      if (!mais || !linhas.length) break;
     }
     await sql`update otif.importacao set status = 'ok', finalizado_em = now(), notas = ${lidas}, veiculos = ${veic} where id = ${imp.id}`;
     return json({ importacao: imp.id, desde, ate, notas: lidas, veiculos: veic, ms: Date.now() - inicio });

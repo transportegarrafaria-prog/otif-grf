@@ -166,7 +166,9 @@ async function tratar(req: Request): Promise<Response> {
     // Notas mais antigas que a janela e ainda sem baixa: relê pelo NUNOTA (baixa pode chegar depois de 10 dias)
     let pend = 0;
     if (corpo.pendentes !== false) {
-      const ids = (await sql`select nunota from otif.sk_nota where dt_entrega is null and tipo_devolucao is null
+      // e também as que ainda não têm romaneio nem placa (ficam fora do OTIF até alguém lançar)
+      const ids = (await sql`select nunota from otif.sk_nota where ((dt_entrega is null and tipo_devolucao is null)
+          or (romaneio is null and coalesce(placa_entrega, '') = '' and coalesce(placa, '') = ''))
         and dt_neg < ${desde}::date and dt_neg >= ${desde}::date - 60 order by nunota`).map((r) => Number(r.nunota));
       for (let i = 0; i < ids.length && Date.now() - inicio < LIMITE_MS; i += 200) {
         const lote = ids.slice(i, i + 200);

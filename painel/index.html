@@ -914,6 +914,8 @@ async function loadFromSupabase(){
   }catch(e){console.error(e);openImport();showModalError(e.message||'Não foi possível carregar do Supabase.')}
   finally{showLoad(false)}
 }
+/* Auditoria: placa da nota não existe no cadastro de veículos do Sankhya (transportadora veio do romaneio do app). Ex.: RIR4050/RIR4150 digitadas no lugar de RIR4I50. */
+ERROR_CHECKS.splice(ERROR_CHECKS.length-1,0,{id:'placaForaCad',label:'Placa fora do cadastro do Sankhya',hint:'A placa da nota não existe no cadastro de veículos do Sankhya. A transportadora veio do romaneio do app até a placa ser corrigida ou cadastrada no Sankhya.',test:r=>r.fonteTransp==='Placa fora do cadastro do Sankhya',warn:true});
 /* ===== Aba App de entregas ===== */
 function appAgg(list,keyFn){const m=new Map();list.forEach(a=>{const k=keyFn(a)||'NÃO INFORMADO';if(!m.has(k))m.set(k,{name:k,rom:0,comMot:0,ent:0,pend:0,vc:0,vt:0});const g=m.get(k);g.rom++;g.comMot+=a.motorista?1:0;g.ent+=a.entregas||0;g.pend+=a.pendentes||0;g.vc+=a.volumes_conferidos||0;g.vt+=a.volumes_total||0});
   return [...m.values()].map(g=>({...g,adesao:rate(g.comMot,g.rom),baixa:rate(g.ent-g.pend,g.ent),conf:rate(g.vc,g.vt)})).sort((a,b)=>b.rom-a.rom)}

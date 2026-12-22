@@ -71,7 +71,7 @@ $function$;
 -- 22/12/2026 (2): o Deivid conferiu e o Sankhya está certo; o nome errado (agregados) vinha do app.
 -- Transportadora de entrega = dona da placa no cadastro de veículos do Sankhya. O nome do romaneio do app
 -- só entra quando a placa não existe no cadastro do Sankhya (e a nota aparece na Auditoria para cadastrar a placa).
-drop table if exists otif.transp_ignorar;
+-- drop table if exists otif.transp_ignorar;  -- NÃO aplicado (o Supabase pediu confirmação); a tabela ficou no banco e não é usada
 create or replace function otif.painel_calc(desde date, ate date)
  returns table(nunota bigint, dt_neg date, linha jsonb)
  language sql stable security definer set search_path to ''

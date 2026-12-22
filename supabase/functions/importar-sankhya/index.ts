@@ -104,6 +104,21 @@ async function importarVeiculos(s: string) {
   return n;
 }
 
+async function gravar(conv: any[]) {
+  if (conv.length) await sql`insert into otif.sk_nota ${sql(conv)} on conflict (nunota) do update set
+          numnota = excluded.numnota, codemp = excluded.codemp, codtipoper = excluded.codtipoper, desc_tipoper = excluded.desc_tipoper,
+          statusnota = excluded.statusnota, dt_neg = excluded.dt_neg, dt_fatur = excluded.dt_fatur, vlr_nota = excluded.vlr_nota,
+          codparc = excluded.codparc, nome_parc = excluded.nome_parc, perfil = excluded.perfil, romaneio = excluded.romaneio,
+          romaneio_transb = excluded.romaneio_transb, ponto_apoio = excluded.ponto_apoio, id_rota = excluded.id_rota, placa = excluded.placa,
+          placa_entrega = excluded.placa_entrega, placa_transb = excluded.placa_transb, transp_redesp = excluded.transp_redesp,
+          codparc_transp_redesp = excluded.codparc_transp_redesp, dt_entrega = excluded.dt_entrega, dt_entrega_wms = excluded.dt_entrega_wms,
+          pedido_entregue = excluded.pedido_entregue, canhoto_recebido = excluded.canhoto_recebido, dh_baixa_canhoto = excluded.dh_baixa_canhoto,
+          codusu_canhoto = excluded.codusu_canhoto, tipo_devolucao = excluded.tipo_devolucao, motivo_devolucao = excluded.motivo_devolucao,
+          fat_parcial = excluded.fat_parcial, dt_reg_reentrega = excluded.dt_reg_reentrega,
+          dt_reentrega = excluded.dt_reentrega, motivo_reentrega = excluded.motivo_reentrega, placa_reentrega = excluded.placa_reentrega,
+          dt_reentrega2 = excluded.dt_reentrega2, placa_reentrega2 = excluded.placa_reentrega2, uf_destino = excluded.uf_destino, importacao_id = excluded.importacao_id, atualizado_em = now()`;
+}
+
 async function tratar(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ erro: "Use POST" }, 405);
   const token = req.headers.get("x-import-token") ?? "";
@@ -143,24 +158,31 @@ async function tratar(req: Request): Promise<Response> {
         }
         const { linhas, mais } = await pagina(s, "CabecalhoNota", filtro, params, pag, CAMPOS_NOTA, "this.NUNOTA");
         const conv = linhas.map((l) => nota(l, imp.id)).filter((l) => l.nunota);
-        if (conv.length) await sql`insert into otif.sk_nota ${sql(conv)} on conflict (nunota) do update set
-          numnota = excluded.numnota, codemp = excluded.codemp, codtipoper = excluded.codtipoper, desc_tipoper = excluded.desc_tipoper,
-          statusnota = excluded.statusnota, dt_neg = excluded.dt_neg, dt_fatur = excluded.dt_fatur, vlr_nota = excluded.vlr_nota,
-          codparc = excluded.codparc, nome_parc = excluded.nome_parc, perfil = excluded.perfil, romaneio = excluded.romaneio,
-          romaneio_transb = excluded.romaneio_transb, ponto_apoio = excluded.ponto_apoio, id_rota = excluded.id_rota, placa = excluded.placa,
-          placa_entrega = excluded.placa_entrega, placa_transb = excluded.placa_transb, transp_redesp = excluded.transp_redesp,
-          codparc_transp_redesp = excluded.codparc_transp_redesp, dt_entrega = excluded.dt_entrega, dt_entrega_wms = excluded.dt_entrega_wms,
-          pedido_entregue = excluded.pedido_entregue, canhoto_recebido = excluded.canhoto_recebido, dh_baixa_canhoto = excluded.dh_baixa_canhoto,
-          codusu_canhoto = excluded.codusu_canhoto, tipo_devolucao = excluded.tipo_devolucao, motivo_devolucao = excluded.motivo_devolucao,
-          fat_parcial = excluded.fat_parcial, dt_reg_reentrega = excluded.dt_reg_reentrega,
-          dt_reentrega = excluded.dt_reentrega, motivo_reentrega = excluded.motivo_reentrega, placa_reentrega = excluded.placa_reentrega,
-          dt_reentrega2 = excluded.dt_reentrega2, placa_reentrega2 = excluded.placa_reentrega2, uf_destino = excluded.uf_destino, importacao_id = excluded.importacao_id, atualizado_em = now()`;
+        await gravar(conv);
         lidas += conv.length;
         if (!mais || !linhas.length) break;
       }
     }
-    await sql`update otif.importacao set status = 'ok', finalizado_em = now(), notas = ${lidas}, veiculos = ${veic} where id = ${imp.id}`;
-    return json({ importacao: imp.id, desde, ate, notas: lidas, veiculos: veic, ms: Date.now() - inicio });
+    // Notas mais antigas que a janela e ainda sem baixa: relê pelo NUNOTA (baixa pode chegar depois de 10 dias)
+    let pend = 0;
+    if (corpo.pendentes !== false) {
+      const ids = (await sql`select nunota from otif.sk_nota where dt_entrega is null and tipo_devolucao is null
+        and dt_neg < ${desde}::date and dt_neg >= ${desde}::date - 60 order by nunota`).map((r) => Number(r.nunota));
+      for (let i = 0; i < ids.length && Date.now() - inicio < LIMITE_MS; i += 200) {
+        const lote = ids.slice(i, i + 200);
+        const f = `this.NUNOTA IN (${lote.join(",")})`;
+        for (let p = 0; ; p++) {
+          const { linhas, mais } = await pagina(s, "CabecalhoNota", f, [], p, CAMPOS_NOTA, "this.NUNOTA");
+          const conv = linhas.map((l) => nota(l, imp.id)).filter((l) => l.nunota);
+          await gravar(conv);
+          pend += conv.length;
+          if (!mais || !linhas.length) break;
+        }
+      }
+    }
+    await sql`update otif.importacao set status = 'ok', finalizado_em = now(), notas = ${lidas + pend}, veiculos = ${veic},
+      erro = ${pend ? "pendentes relidas: " + pend : null} where id = ${imp.id}`;
+    return json({ importacao: imp.id, desde, ate, notas: lidas, pendentes: pend, veiculos: veic, ms: Date.now() - inicio });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await sql`update otif.importacao set status = 'erro', finalizado_em = now(), notas = ${lidas}, erro = ${msg} where id = ${imp.id}`;

@@ -163,6 +163,8 @@ tr.row-sel{background:#f2fbf4}
 .err-card.zero{border-left-color:#cfd6df;opacity:.55;cursor:default}.err-card.zero strong{color:#8a94a6}
 .err-card.static{cursor:default}
 .err-card.active{outline:2px solid #00C515;outline-offset:1px}
+.err-card.info{border-left-color:#7aa2d6}.err-card.info strong{color:#42689f}
+.click-row{cursor:pointer}.click-row:hover td{background:#f6f9fc}.click-row.active td{background:#e9f9ec}
 .err-chip{background:#fdecec!important;color:#b23434!important;cursor:pointer;font-weight:700}
 .err-badge{background:#fdecec!important;color:#b23434!important}
 
@@ -195,7 +197,7 @@ tr.row-sel{background:#f2fbf4}
       <button data-view="reentregas" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h11a5 5 0 0 1 0 10H9M4 7l4-4M4 7l4 4"/></svg><span>Reentregas</span><i id="navRe">0</i></button>
       <button data-view="devolucoes" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 7H9a5 5 0 0 0 0 10h6M20 7l-4-4m4 4-4 4"/></svg><span>Devoluções</span><i id="navDev">0</i></button>
       <button data-view="app" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg><span>App de entregas</span></button>
-      <button data-view="auditoria" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13h8M8 17h6"/></svg><span>Auditoria de NFs</span></button>
+      <button data-view="auditoria" onclick="openView(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13h8M8 17h6"/></svg><span>Pendências</span></button>
     </nav>
     <div class="op-state"><b><span id="stateDot" class="state-dot"></span><span id="stateTitle">Aguardando arquivos</span></b><small id="stateDetail">Nenhum dado permanece salvo</small></div>
   </aside>
@@ -300,10 +302,12 @@ tr.row-sel{background:#f2fbf4}
         </div>
       </section>
 
-      <section id="view-auditoria" class="view"><div class="view-head"><div><span class="tag">CONFERÊNCIA DAS PLANILHAS</span><h1>Auditoria de NFs</h1><p>O que veio faltando ou incoerente nas duas planilhas, respeitando os filtros globais. Clique num cartão para ver as NFs.</p></div></div>
-        <article class="panel" style="margin-bottom:16px"><div class="panel-head"><div><span class="tag">ERROS DA PLANILHA</span><h3>O que precisa ser acertado no Sankhya</h3><p>Cartão em cinza = nenhum caso. “Ainda não entregue” é acompanhamento, não erro de cadastro.</p></div><span id="errorSummary" class="count-badge">—</span></div><div id="errorGrid" class="err-grid"></div></article>
+      <section id="view-auditoria" class="view"><div class="view-head"><div><span class="tag">O QUE PRECISA DE AÇÃO</span><h1>Pendências</h1><p>Respeita os filtros globais. Clique num cartão ou numa placa para ver as NFs na tabela abaixo.</p></div></div>
+        <article class="panel" style="margin-bottom:16px"><div class="panel-head"><div><span class="tag">1 · OPERAÇÃO</span><h3>Baixa pendente</h3><p>Notas sem data de entrega no Sankhya, pela idade em relação ao prazo. Ficam fora do OTIF até a baixa; quando a baixa chega, contam pela data de entrega lançada.</p></div><span id="pendSummary" class="count-badge">—</span></div><div id="pendGrid" class="err-grid"></div></article>
+        <article class="panel" style="margin-bottom:16px"><div class="panel-head"><div><span class="tag">2 · CADASTRO NO SANKHYA</span><h3>Placas para corrigir</h3><p>Cada placa com problema no cadastro de veículos, com quantas NFs ela afeta. Corrigindo a placa, todas as NFs se acertam na próxima atualização.</p></div><span id="plateSummary" class="count-badge">—</span></div><div class="table-wrap" style="max-height:300px"><table><thead><tr><th>PLACA</th><th>TRANSPORTADORA</th><th>PROBLEMA</th><th>NFS</th><th>ÚLTIMO FATURAMENTO</th></tr></thead><tbody id="plateTable"></tbody></table></div></article>
+        <article class="panel" style="margin-bottom:16px"><div class="panel-head"><div><span class="tag">3 · ROMANEIO</span><h3>Romaneio incompleto</h3><p>Notas com informação faltando no romaneio do Sankhya.</p></div><span id="romSummary" class="count-badge">—</span></div><div id="errorGrid" class="err-grid"></div></article>
         <article class="panel" style="margin-bottom:16px"><div class="panel-head"><div><span class="tag">EDIÇÕES</span><h3>Transportadoras editadas</h3><p>Ficam salvas neste navegador e valem nas próximas importações. Exporte para levar a outro computador.</p></div><div class="ov-actions" style="margin:0"><span id="editCount" class="count-badge">0</span><button class="btn" onclick="exportEdits()">Exportar edições</button><label class="btn" style="display:inline-flex;align-items:center">Importar edições<input type="file" accept=".json" onchange="importEdits(this)" style="display:none"></label></div></div><div id="editList" class="ov-list"></div></article>
-        <article class="panel data-table"><div class="panel-head"><div><span class="tag">DETALHAMENTO</span><h3>Notas fiscais como vieram na planilha</h3><p id="auditFilterNote"></p></div><div class="ov-actions" style="margin:0"><label class="fix-scope" style="padding:7px 11px"><input type="checkbox" id="auditOnlyIssues" onchange="state.errFilter=null;renderAudit(state.filtered)"><span>Só NFs com erro</span></label><span id="auditCount" class="count-badge">0 registros</span></div></div><div class="table-wrap"><table><thead><tr><th>NF</th><th>EMP.</th><th>FATURAMENTO</th><th>ENTREGA</th><th>RESULT OTIF</th><th>REDESPACHO · PLACA</th><th>TRANSP. ENTREGA · PLACA</th><th>ROMANEIO</th><th>PONTO DE APOIO</th><th>ASSISTENTE</th><th>CIDADE</th><th>EVENTOS</th><th>ERROS</th><th></th></tr></thead><tbody id="auditTable"></tbody></table></div><div class="scroll-note">Exibição limitada aos primeiros 1.500 registros do filtro para manter o painel rápido.</div></article></section>
+        <article class="panel data-table"><div class="panel-head"><div><span class="tag">DETALHAMENTO</span><h3>Notas fiscais</h3><p id="auditFilterNote"></p></div><div class="ov-actions" style="margin:0"><label class="fix-scope" style="padding:7px 11px"><input type="checkbox" id="auditOnlyIssues" onchange="state.errFilter=null;renderAudit(state.filtered)"><span>Só NFs com pendência</span></label><span id="auditCount" class="count-badge">0 registros</span></div></div><div class="table-wrap"><table><thead><tr><th>NF</th><th>EMP.</th><th>FATURAMENTO</th><th>ENTREGA</th><th>RESULT OTIF</th><th>REDESPACHO · PLACA</th><th>TRANSP. ENTREGA · PLACA</th><th>ROMANEIO</th><th>PONTO DE APOIO</th><th>ASSISTENTE</th><th>CIDADE</th><th>EVENTOS</th><th>ERROS</th><th></th></tr></thead><tbody id="auditTable"></tbody></table></div><div class="scroll-note">Exibição limitada aos primeiros 1.500 registros do filtro para manter o painel rápido.</div></article></section>
     </div>
   </main>
 </div>
@@ -667,7 +671,7 @@ async function processFiles(){
     state.all.forEach((r,i)=>{r._i=i;applyRouteGrade(r);applyIdentity(r);applyAgenda(r,ag)});
     state.errFilter=null;
     closeImport();activateDashboard();resetFilters();applyFilters();
-    const withErr=state.all.filter(r=>recordErrors(r).some(id=>id!=='naoEntregue')).length;
+    const withErr=state.all.filter(hasCadastroIssue).length;
     toast(`${num(state.all.length)} NFs carregadas.${withErr?` ${num(withErr)} com erro na planilha: veja a Auditoria.`:' Nenhum erro encontrado nas planilhas.'}`,withErr?'bad':'ok');
   }catch(e){console.error(e);openImport();showModalError(e.message||'Não foi possível processar os arquivos.')}
   finally{showLoad(false)}
@@ -702,7 +706,7 @@ function renderAll(){
   setText('scoreValue',pct(otif));document.getElementById('scoreRing').style.background=`conic-gradient(var(--green) 0 ${Math.min(otif,100)}%,#e4e9ef ${Math.min(otif,100)}% 100%)`;
   setText('navFora',fora);setText('navRe',re);setText('navDev',dev);
   const ds=rows.map(r=>r.faturamento).filter(Boolean).sort((a,b)=>a-b);setText('periodSummary',ds.length?`${formatDate(ds[0])} a ${formatDate(ds.at(-1))} · ${num(total)} notas no filtro`:`${num(total)} notas no filtro`);
-  const errRows=rows.filter(r=>recordErrors(r).some(id=>id!=='naoEntregue')).length;document.getElementById('sourceNotes').innerHTML=(()=>{const ex={};[...state.sources.map(x=>x.excluded||{}),state.wmsExcluded||{}].forEach(o=>Object.entries(o).forEach(([k,v])=>ex[k]=(ex[k]||0)+v));const t=Object.values(ex).reduce((a,b)=>a+b,0),g=rows.filter(r=>r.gradeCorrected).length,ng=rows.filter(r=>!r.grade).length;const tip=[t?`${num(t)} linhas desconsideradas: ${EXCLUDE_REASONS.filter(k=>ex[k]).map(k=>`${k} ${num(ex[k])}`).join(' · ')}`:'Nenhuma linha desconsiderada','Notas sem romaneio e sem placa ficam fora até serem lançadas',`Grade de entregas: ${num(g)} NFs dentro pelo dia de rota${ng?` · ${num(ng)} sem rota na grade`:''}`].join('\n');return `<span class="source-chip" title="${esc(tip)}">${state.updatedAt?`Atualizado em ${esc(state.updatedAt)}`:'Dados carregados'} · ${num(rows.length)} NFs no período</span>`})()+(errRows?`<span class="source-chip err-chip" onclick="openAudit()">⚠ ${num(errRows)} NFs para revisar · ver Auditoria</span>`:`<span class="source-chip">Nenhuma NF para revisar</span>`);
+  const errRows=rows.filter(hasCadastroIssue).length;document.getElementById('sourceNotes').innerHTML=(()=>{const ex={};[...state.sources.map(x=>x.excluded||{}),state.wmsExcluded||{}].forEach(o=>Object.entries(o).forEach(([k,v])=>ex[k]=(ex[k]||0)+v));const t=Object.values(ex).reduce((a,b)=>a+b,0),g=rows.filter(r=>r.gradeCorrected).length,ng=rows.filter(r=>!r.grade).length;const tip=[t?`${num(t)} linhas desconsideradas: ${EXCLUDE_REASONS.filter(k=>ex[k]).map(k=>`${k} ${num(ex[k])}`).join(' · ')}`:'Nenhuma linha desconsiderada','Notas sem romaneio e sem placa ficam fora até serem lançadas',`Grade de entregas: ${num(g)} NFs dentro pelo dia de rota${ng?` · ${num(ng)} sem rota na grade`:''}`].join('\n');return `<span class="source-chip" title="${esc(tip)}">${state.updatedAt?`Atualizado em ${esc(state.updatedAt)}`:'Dados carregados'} · ${num(rows.length)} NFs no período</span>`})()+(errRows?`<span class="source-chip err-chip" onclick="openAudit()">⚠ ${num(errRows)} NFs para revisar · ver Pendências</span>`:`<span class="source-chip">Nenhuma NF para revisar</span>`);
   renderGeneral(rows);renderCarriers(rows);renderAssistants(rows);renderCities(rows);renderProfiles(rows);renderGold(rows);renderOutside(rows);renderRedeliveries(rows);renderReturns(rows);renderAudit(rows);
 }
 
@@ -759,41 +763,51 @@ function renderReturns(rows){
 }
 /* ===== Erros da planilha: o que veio faltando ou incoerente no OTIF do Sankhya ===== */
 const ERROR_CHECKS=[
-  {id:'dup',label:'NF repetida',hint:'A mesma NF em mais de uma linha (ex.: placa ligada a dois parceiros). O painel conta uma vez.',test:r=>r.dupCount>0},
-  {id:'semTransp',label:'Sem transportadora de entrega',hint:'Em branco no OTIF e não achada no WMS.',test:r=>!r.rawCarrier&&!r.edited},
-  {id:'semPlaca',label:'Sem placa de entrega',hint:'Em branco no OTIF e não achada no WMS.',test:r=>!r.plate},
-  {id:'placaInv',label:'Placa fora do padrão',hint:'Placa que não segue AAA9999 nem o Mercosul AAA9A99.',test:r=>r.plate&&!PLATE_RE.test(r.plate)},
-  {id:'semAssist',label:'Transportadora sem assistente',hint:'Nome que não está na tabela de assistentes. Use “Editar” para trocar a transportadora.',test:r=>(r.rawCarrier||r.edited)&&r.assistant==='NÃO MAPEADO'},
-  {id:'cdNoPa',label:'Transportadora do CD entregando em PA',hint:'Ponto de apoio da capital, mas a Transportadora Entrega é do CD (Trans Sul, Jet Oil, Super Vinhos…) e cai no Eber. Confira o parceiro da placa no Sankhya.',test:r=>r.originCode==='PA'&&r.assistant==='EBER'},
-  {id:'semRom',label:'Sem romaneio',hint:'Coluna Romaneio em branco.',test:r=>!r.romaneio},
-  {id:'semPA',label:'Sem ponto de apoio',hint:'Coluna PONTOAPOIO_WMS em branco.',test:r=>!r.supportRaw},
-  {id:'paSemRed',label:'PA sem redespacho',hint:'NF de ponto de apoio sem a Transportadora Redespacho (trecho CD → PA).',test:r=>r.originCode==='PA'&&!r.redCarrier},
-  {id:'semResult',label:'RESULT OTIF em branco',hint:'Sem resultado do Sankhya. O painel conta como 0.',test:r=>r.resultRaw===null},
-  {id:'okComFalha',label:'OTIF 1 com reentrega ou devolução',hint:'Resultado 1, mas a planilha traz reentrega ou devolução.',test:r=>r.otifSankhya===1&&(r.hasReentrega||r.hasDevolucao)},
-  {id:'okSemEntrega',label:'OTIF 1 sem data de entrega',hint:'Resultado 1 com a coluna ENTREGA vazia.',test:r=>r.otifSankhya===1&&!r.entrega},
-  {id:'entregaAntes',label:'Entrega antes do faturamento',hint:'Data de ENTREGA menor que a de FATURAMENTO.',test:r=>r.entrega&&r.faturamento&&dateKey(r.entrega)<dateKey(r.faturamento)},
-  {id:'naoEntregue',label:'Baixa pendente',hint:'Sem data de entrega no Sankhya. Fica fora do cálculo do OTIF até a baixa; quando a baixa chega, conta pela data de entrega lançada.',test:r=>r.pending,warn:true}
+  {id:'pendRota',group:'baixa',label:'Em rota (no prazo)',hint:'Ainda dentro do prazo de entrega.',test:r=>r.pending&&r.status==='Em rota',tone:'info'},
+  {id:'pend13',group:'baixa',label:'Vencida há 1 a 3 dias',hint:'Passou do prazo e ainda está sem baixa.',test:r=>r.pending&&r.status!=='Em rota'&&pendAge(r)<=3,tone:'warn'},
+  {id:'pend47',group:'baixa',label:'Vencida há 4 a 7 dias',hint:'Cobrar a baixa da transportadora.',test:r=>r.pending&&r.status!=='Em rota'&&pendAge(r)>=4&&pendAge(r)<=7,tone:'warn'},
+  {id:'pend8',group:'baixa',label:'Vencida há mais de 7 dias',hint:'Provável entrega sem baixa ou nota parada.',test:r=>r.pending&&r.status!=='Em rota'&&pendAge(r)>7,tone:'bad'},
+  {id:'placaForaCad',group:'cadastro',label:'Placa fora do cadastro',hint:'A placa não existe no cadastro de veículos do Sankhya. A transportadora veio do romaneio do app.',test:r=>r.fonteTransp==='Placa fora do cadastro do Sankhya'},
+  {id:'placaInv',group:'cadastro',label:'Placa fora do padrão',hint:'Não segue AAA9999 nem o Mercosul AAA9A99.',test:r=>r.plate&&!PLATE_RE.test(r.plate)},
+  {id:'cdNoPa',group:'cadastro',label:'Transportadora do CD em PA',hint:'Ponto de apoio da capital, mas o dono da placa é transportadora do CD. Confira o parceiro da placa.',test:r=>r.originCode==='PA'&&r.assistant==='EBER'},
+  {id:'semAssist',group:'cadastro',label:'Transportadora sem assistente',hint:'O dono da placa não está na tabela de assistentes.',test:r=>(r.rawCarrier||r.edited)&&r.assistant==='NÃO MAPEADO'},
+  {id:'semRom',group:'romaneio',label:'Sem romaneio',hint:'Nota com placa, mas sem número de romaneio.',test:r=>!r.romaneio},
+  {id:'semPlaca',group:'romaneio',label:'Sem placa de entrega',hint:'Romaneio sem placa de entrega.',test:r=>!r.plate},
+  {id:'semTransp',group:'romaneio',label:'Sem transportadora',hint:'Placa sem dono no cadastro e sem transportadora no romaneio.',test:r=>r.plate&&!r.rawCarrier&&!r.edited},
+  {id:'semPA',group:'romaneio',label:'Sem ponto de apoio',hint:'Romaneio sem ponto de apoio.',test:r=>!r.supportRaw},
+  {id:'paSemRed',group:'romaneio',label:'PA sem redespacho',hint:'Nota de ponto de apoio sem a transportadora do trecho CD → PA.',test:r=>r.originCode==='PA'&&!r.redCarrier}
 ];
+function pendAge(r){if(!r.prazoPend)return 99;const t=new Date();t.setHours(0,0,0,0);const d=new Date(r.prazoPend);d.setHours(0,0,0,0);return Math.round((t-d)/864e5)}
+function checkGroup(id){return (ERROR_CHECKS.find(c=>c.id===id)||{}).group}
+function hasCadastroIssue(r){return recordErrors(r).some(id=>checkGroup(id)!=='baixa')}
 function recordErrors(r){if(!r._err)r._err=ERROR_CHECKS.filter(c=>c.test(r)).map(c=>c.id);return r._err}
 function errLabel(id){return (ERROR_CHECKS.find(c=>c.id===id)||{}).label||id}
 function openAudit(){const btn=document.querySelector('.nav button[data-view="auditoria"]');if(btn)openView(btn)}
 function setErrFilter(id){state.errFilter=state.errFilter===id?null:id;renderAudit(state.filtered)}
+function errCard(c,n){return `<button class="err-card ${c.tone||'bad'}${state.errFilter===c.id?' active':''}" onclick="setErrFilter('${c.id}')" title="${esc(c.hint)}"><strong>${num(n)}</strong><b>${esc(c.label)}</b><small>${esc(c.hint)}</small></button>`}
 function renderErrors(rows){
   const box=document.getElementById('errorGrid');if(!box)return;
-  const zero=state.sources.reduce((s,x)=>s+x.zeroNf,0);
-  const cards=ERROR_CHECKS.map(c=>{const n=rows.filter(r=>recordErrors(r).includes(c.id)).length;const cls=n===0?'zero':c.warn?'warn':'bad';return `<button class="err-card ${cls}${state.errFilter===c.id?' active':''}" ${n?`onclick="setErrFilter('${c.id}')"`:'disabled'} title="${esc(c.hint)}"><strong>${num(n)}</strong><b>${esc(c.label)}</b><small>${esc(c.hint)}</small></button>`});
-  if(zero)cards.push(`<div class="err-card bad static"><strong>${num(zero)}</strong><b>Linha com NF 0</b><small>Linhas com NUMNOTA = 0. Ficam fora da contagem.</small></div>`);
-  box.innerHTML=cards.join('');
-  const errRows=rows.filter(r=>recordErrors(r).some(id=>id!=='naoEntregue')).length;
-  setText('errorSummary',errRows?`${num(errRows)} de ${num(rows.length)} NFs com erro de cadastro no filtro`:'Nenhum erro de cadastro no filtro');
-  document.getElementById('errorSummary').className='count-badge'+(errRows?' err-badge':'');
+  const count=id=>rows.filter(r=>recordErrors(r).includes(id)).length;
+  const grp=g=>ERROR_CHECKS.filter(c=>c.group===g).map(c=>({c,n:count(c.id)}));
+  const pend=grp('baixa'),pt=pend.reduce((a,x)=>a+x.n,0);
+  document.getElementById('pendGrid').innerHTML=pend.map(x=>errCard(x.c,x.n)).join('');
+  setText('pendSummary',`${num(pt)} NFs sem baixa`);
+  const rom=grp('romaneio').filter(x=>x.n),rt=rows.filter(r=>recordErrors(r).some(id=>checkGroup(id)==='romaneio')).length;
+  box.innerHTML=rom.length?rom.map(x=>errCard(x.c,x.n)).join(''):'<div class="no-data-inline"><b>Nenhum romaneio incompleto</b>Tudo certo neste filtro.</div>';
+  setText('romSummary',rt?`${num(rt)} NFs`:'Nenhuma');
+  const cad=ERROR_CHECKS.filter(c=>c.group==='cadastro').map(c=>c.id),m=new Map();
+  rows.forEach(r=>{const ids=recordErrors(r).filter(id=>cad.includes(id));if(!ids.length)return;const k=r.plate||'(sem placa)';if(!m.has(k))m.set(k,{plate:k,carriers:new Set(),probs:new Set(),n:0,last:null});const g=m.get(k);g.n++;if(r.carrier)g.carriers.add(r.carrier);ids.forEach(id=>g.probs.add(errLabel(id)));if(r.faturamento&&(!g.last||r.faturamento>g.last))g.last=r.faturamento});
+  const plates=[...m.values()].sort((a,b)=>b.n-a.n);
+  setText('plateSummary',plates.length?`${num(plates.length)} placa${plates.length>1?'s':''} · ${num(plates.reduce((a,x)=>a+x.n,0))} NFs`:'Nenhuma');
+  document.getElementById('plateTable').innerHTML=plates.length?plates.map(g=>`<tr class="click-row${state.errFilter==='placa:'+g.plate?' active':''}" onclick="setErrFilter('placa:'+${esc(JSON.stringify(g.plate))})"><td><b class="mono">${esc(g.plate)}</b></td><td>${esc([...g.carriers].join(', ')||'—')}</td><td>${[...g.probs].map(x=>`<span class="pill bad">${esc(x)}</span>`).join(' ')}</td><td>${num(g.n)}</td><td>${formatDate(g.last)}</td></tr>`).join(''):'<tr><td colspan="5"><div class="no-data-inline"><b>Nenhuma placa para corrigir</b>Cadastro de veículos em dia neste filtro.</div></td></tr>';
 }
-function errPills(r){return recordErrors(r).map(id=>`<span class="pill ${id==='naoEntregue'?'wait':'bad'}"${id==='dup'&&r.dupInfo.length?` title="${esc('Outras linhas: '+r.dupInfo.join(' | '))}"`:''}>${esc(errLabel(id))}${id==='dup'?` ×${r.dupCount+1}`:''}</span>`).join(' ')||'<span class="pill ok">OK</span>'}
+function errPills(r){return recordErrors(r).map(id=>`<span class="pill ${checkGroup(id)==='baixa'?'wait':'bad'}"${id==='dup'&&r.dupInfo.length?` title="${esc('Outras linhas: '+r.dupInfo.join(' | '))}"`:''}>${esc(errLabel(id))}${id==='dup'?` ×${r.dupCount+1}`:''}</span>`).join(' ')||'<span class="pill ok">OK</span>'}
 function renderAudit(rows){
   renderErrors(rows);
   const only=document.getElementById('auditOnlyIssues');let list=rows;
-  if(state.errFilter)list=rows.filter(r=>recordErrors(r).includes(state.errFilter));else if(only&&only.checked)list=rows.filter(r=>recordErrors(r).some(id=>id!=='naoEntregue'));
-  setText('auditFilterNote',state.errFilter?`Mostrando: ${errLabel(state.errFilter)} · clique de novo no cartão para tirar o filtro`:'');
+  const pf=state.errFilter&&state.errFilter.startsWith('placa:')?state.errFilter.slice(6):null;
+  if(pf)list=rows.filter(r=>(r.plate||'(sem placa)')===pf&&hasCadastroIssue(r));else if(state.errFilter)list=rows.filter(r=>recordErrors(r).includes(state.errFilter));else if(only&&only.checked)list=rows.filter(r=>recordErrors(r).length);
+  setText('auditFilterNote',state.errFilter?`Mostrando: ${pf?'placa '+pf:errLabel(state.errFilter)} · clique de novo para tirar o filtro`:'');
   setText('auditCount',`${num(list.length)} registros`);
   table('auditTable',list,1500,r=>`<tr><td><b>${esc(r.nf)}</b></td><td>${esc(r.company)}</td><td>${formatDate(r.faturamento)}</td><td>${formatDate(r.entrega)}</td><td>${r.resultRaw===null?'<span class="pill wait">—</span>':r.otifSankhya===1?'<span class="pill ok">1</span>':'<span class="pill bad">0</span>'}${r.otif!==r.otifSankhya&&r.otif!==null?` → <span class="pill ${r.otif===1?'ok':'bad'}" title="${r.agendaResult?'Pelo agendamento':'Pela grade de rota'}">${r.otif} ${r.agendaResult?'agend.':'grade'}</span>`:''}</td><td>${esc(r.redCarrier||'—')}${r.redPlate?`<br><small class="mono">${esc(r.redPlate)}</small>`:''}</td><td>${r.edited?`<b>${esc(r.carrier)}</b> <span class="pill info" title="Editado (${esc(r.edited.scope)}). Na planilha: ${esc(r.rawCarrier||'em branco')}">editado</span>`:esc(r.rawCarrier||'—')}${r.plate?`<br><small class="mono">${esc(r.plate)}</small>`:''}${r.wmsFilled&&r.wmsFilled.length?` <span class="pill info" title="Completado pelo WMS: ${esc(r.wmsFilled.join(', '))}">WMS</span>`:''}</td><td>${esc(r.romaneio||'—')}</td><td>${esc(r.supportRaw||'—')}</td><td>${assistantPill(r.assistant)}</td><td>${esc(r.city)}</td><td>${esc(r.events)}</td><td>${errPills(r)}</td><td><button class="btn edit-btn" onclick="openEdit(${r._i})">Editar</button></td></tr>`,14);
 }
@@ -914,8 +928,6 @@ async function loadFromSupabase(){
   }catch(e){console.error(e);openImport();showModalError(e.message||'Não foi possível carregar do Supabase.')}
   finally{showLoad(false)}
 }
-/* Auditoria: placa da nota não existe no cadastro de veículos do Sankhya (transportadora veio do romaneio do app). Ex.: RIR4050/RIR4150 digitadas no lugar de RIR4I50. */
-ERROR_CHECKS.splice(ERROR_CHECKS.length-1,0,{id:'placaForaCad',label:'Placa fora do cadastro do Sankhya',hint:'A placa da nota não existe no cadastro de veículos do Sankhya. A transportadora veio do romaneio do app até a placa ser corrigida ou cadastrada no Sankhya.',test:r=>r.fonteTransp==='Placa fora do cadastro do Sankhya',warn:true});
 /* ===== Aba App de entregas ===== */
 function appAgg(list,keyFn){const m=new Map();list.forEach(a=>{const k=keyFn(a)||'NÃO INFORMADO';if(!m.has(k))m.set(k,{name:k,rom:0,comMot:0,ent:0,pend:0,vc:0,vt:0});const g=m.get(k);g.rom++;g.comMot+=a.motorista?1:0;g.ent+=a.entregas||0;g.pend+=a.pendentes||0;g.vc+=a.volumes_conferidos||0;g.vt+=a.volumes_total||0});
   return [...m.values()].map(g=>({...g,adesao:rate(g.comMot,g.rom),baixa:rate(g.ent-g.pend,g.ent),conf:rate(g.vc,g.vt)})).sort((a,b)=>b.rom-a.rom)}

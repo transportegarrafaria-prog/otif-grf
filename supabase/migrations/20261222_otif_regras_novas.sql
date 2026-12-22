@@ -216,3 +216,12 @@ select t.nunota::bigint, t.dt_neg, jsonb_build_array(
   null
 ) from t
 $function$;
+
+-- 22/12: painel mostra a hora da última importação do Sankhya ("u")
+create or replace function otif.otif_painel_dados(desde date, ate date)
+ returns json language sql stable security definer set search_path to ''
+as $function$
+select ('{"u":' || coalesce(to_json(to_char((select max(i.finalizado_em) from otif.importacao i where i.fonte = 'sankhya' and i.status = 'ok') at time zone 'America/Sao_Paulo', 'DD/MM/YYYY "às" HH24:MI'))::text, 'null')
+  || ',"c":["EMPRESA","NUNOTA","NUMNOTA","FATURAMENTO","ENTREGA","REENTREGA","MOTIVO REENTREGA","ANALISE REENTREGA","RESUMO EVENTOS","REGISTRO REENTREGA","PLACA REENTREGA","TIPO DEVOLUCAO","RESULT OTIF","TRANSPORTADORA ENTREGA","PLACA ENTREGA","TRANSPORTADORA REDESPACHO","PLACA REDESPACHO","ROMANEIO","PONTO APOIO","ROTA WMS","NOMEPARC","CODPARC","MOTORISTA APP","FONTE TRANSPORTADORA","BAIXA APP","BAIXA CANHOTO","OCORRENCIA APP"],"r":['
+  || coalesce((select string_agg(p.linha::text, ',') from otif.painel_linha p where p.dt_neg between desde and ate), '') || ']}')::json
+$function$;

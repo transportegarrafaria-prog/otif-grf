@@ -67,3 +67,55 @@ select t.nunota::bigint, t.dt_neg, jsonb_build_array(
   null
 ) from t
 $function$;
+
+-- 22/12/2026 (2): o Deivid conferiu e o Sankhya está certo; o nome errado (agregados) vinha do app.
+-- Transportadora de entrega = dona da placa no cadastro de veículos do Sankhya. O nome do romaneio do app
+-- só entra quando a placa não existe no cadastro do Sankhya (e a nota aparece na Auditoria para cadastrar a placa).
+drop table if exists otif.transp_ignorar;
+create or replace function otif.painel_calc(desde date, ate date)
+ returns table(nunota bigint, dt_neg date, linha jsonb)
+ language sql stable security definer set search_path to ''
+as $function$
+with vei as (
+  select distinct on (placa) placa, nome_parc from otif.sk_veiculo where placa is not null
+  order by placa, (ativo = 'S') desc, atualizado_em desc
+),
+n as (
+  select s.*, (s.dt_fatur at time zone 'America/Sao_Paulo')::date fat,
+    upper(regexp_replace(coalesce(s.placa_entrega,''),'[^A-Za-z0-9]','','g')) pe,
+    a.motorista, a.rota app_rota, nullif(a.transportadora,'** Nao definido **') app_transp, a.pendentes app_pendentes, mr.descricao motivo_reent_desc
+  from otif.sk_nota s left join otif.app_romaneio a on a.romaneio = s.romaneio
+  left join otif.motivo_reentrega mr on mr.codigo = s.motivo_reentrega
+  where s.dt_neg between desde and ate and not (s.codtipoper = 971 and s.romaneio is null) and coalesce(s.uf_destino, 7) = 7
+),
+t as (
+  select n.*, v.nome_parc vei_transp, v2.nome_parc vei_transp_redesp,
+    n.fat + case extract(dow from n.fat)::int when 5 then 3 when 6 then 2 else 1 end as prazo
+  from n left join vei v on v.placa = n.pe left join vei v2 on v2.placa = upper(regexp_replace(coalesce(n.placa_transb,''),'[^A-Za-z0-9]','','g'))
+)
+select t.nunota::bigint, t.dt_neg, jsonb_build_array(
+  t.codemp, t.nunota, t.numnota,
+  to_char(t.dt_fatur at time zone 'America/Sao_Paulo','DD/MM/YYYY HH24:MI'),
+  to_char(t.dt_entrega,'DD/MM/YYYY'),
+  to_char(t.dt_reentrega,'DD/MM/YYYY'),
+  case when t.motivo_reentrega is not null then t.motivo_reentrega || ' - ' || coalesce(t.motivo_reent_desc,'?') end,
+  case when t.dt_reentrega is not null then 'Teve Reentrega' else 'OK' end,
+  nullif(concat_ws('; ',
+    case when t.dt_entrega > t.prazo then 'Atraso' end,
+    case when t.dt_reentrega is not null then 'Reentrega' || coalesce(' (' || t.motivo_reent_desc || ')', '') end,
+    case when t.tipo_devolucao is not null then 'Devolução' end), ''),
+  to_char(t.dt_reg_reentrega,'DD/MM/YYYY'),
+  t.placa_reentrega,
+  t.tipo_devolucao,
+  case when t.dt_entrega is not null and t.tipo_devolucao is null and t.dt_reentrega is null and t.dt_entrega <= t.prazo then 1 else 0 end,
+  coalesce(t.vei_transp, case when t.pe <> '' then t.app_transp end),
+  nullif(t.pe,''),
+  coalesce(t.transp_redesp, t.vei_transp_redesp), t.placa_transb, t.romaneio, t.ponto_apoio, t.app_rota, t.nome_parc, t.codparc, t.motorista,
+  case when t.vei_transp is not null then 'Cadastro de veículos (Sankhya)'
+    when t.pe <> '' and t.app_transp is not null then 'Placa fora do cadastro do Sankhya'
+    else 'Sem transportadora' end,
+  case when t.app_pendentes is null then 'Sem romaneio no app' when t.motorista is null then 'Sem motorista no app' else 'App' end,
+  to_char(t.dh_baixa_canhoto at time zone 'America/Sao_Paulo','DD/MM/YYYY HH24:MI'),
+  null
+) from t
+$function$;
